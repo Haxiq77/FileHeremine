@@ -31,9 +31,11 @@ export function createNavItem({
   const subItem = !rootItem;
   const subDeepItem = Number(depth) > 2;
 
-  const linkProps = externalLink
-    ? { href: path, target: '_blank', rel: 'noopener noreferrer' }
-    : { component: RouterLink, href: path };
+  const linkProps = path
+    ? externalLink
+      ? { href: path, target: '_blank', rel: 'noopener noreferrer' }
+      : { component: RouterLink, href: path }
+    : { component: 'div' };
 
   const baseProps = hasChild && !enabledRootRedirect ? { component: 'div' } : linkProps;
 

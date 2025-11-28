@@ -18,17 +18,20 @@ const flattenNavItems = (navItems: NavItem[], parentGroup?: string): OutputItem[
   let flattenedItems: OutputItem[] = [];
 
   navItems.forEach((navItem) => {
-    const currentGroup = parentGroup ? `${parentGroup}-${navItem.title}` : navItem.title;
-    const groupArray = currentGroup.split('-');
+    // Only include items that have a path
+    if (navItem.path) {
+      const currentGroup = parentGroup ? `${parentGroup}-${navItem.title}` : navItem.title;
+      const groupArray = currentGroup.split('-');
 
-    flattenedItems.push({
-      title: navItem.title,
-      path: navItem.path,
-      group: groupArray.length > 2 ? `${groupArray[0]}.${groupArray[1]}` : groupArray[0],
-    });
+      flattenedItems.push({
+        title: navItem.title,
+        path: navItem.path,
+        group: groupArray.length > 2 ? `${groupArray[0]}.${groupArray[1]}` : groupArray[0],
+      });
+    }
 
     if (navItem.children) {
-      flattenedItems = flattenedItems.concat(flattenNavItems(navItem.children, currentGroup));
+      flattenedItems = flattenedItems.concat(flattenNavItems(navItem.children, parentGroup ? `${parentGroup}-${navItem.title}` : navItem.title));
     }
   });
   return flattenedItems;

@@ -8,7 +8,6 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Table from '@mui/material/Table';
 import Button from '@mui/material/Button';
-import Avatar from '@mui/material/Avatar';
 import Divider from '@mui/material/Divider';
 import MenuList from '@mui/material/MenuList';
 import MenuItem from '@mui/material/MenuItem';
@@ -18,7 +17,6 @@ import TableBody from '@mui/material/TableBody';
 import IconButton from '@mui/material/IconButton';
 import CardHeader from '@mui/material/CardHeader';
 import ListItemText from '@mui/material/ListItemText';
-import Badge, { badgeClasses } from '@mui/material/Badge';
 
 import { fCurrency } from 'src/utils/format-number';
 import { fDate, fTime } from 'src/utils/format-time';
@@ -116,42 +114,6 @@ function RowItem({ row }: RowItemProps) {
     console.info('DELETE', row.id);
   };
 
-  const renderAvatar = () => (
-    <Box sx={{ position: 'relative' }}>
-      <Badge
-        overlap="circular"
-        color={row.type === 'Income' ? 'success' : 'error'}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        badgeContent={
-          <Iconify
-            icon={
-              row.type === 'Income'
-                ? 'eva:diagonal-arrow-left-down-fill'
-                : 'eva:diagonal-arrow-right-up-fill'
-            }
-            width={16}
-          />
-        }
-        sx={{ [`& .${badgeClasses.badge}`]: { p: 0, width: 20 } }}
-      >
-        <Avatar
-          src={row.avatarUrl || ''}
-          sx={{
-            width: 48,
-            height: 48,
-            color: 'text.secondary',
-            bgcolor: 'background.neutral',
-          }}
-        >
-          {row.category === 'Fast food' && <Iconify icon="custom:fast-food-fill" width={24} />}
-          {row.category === 'Fitness' && (
-            <Iconify icon="solar:dumbbell-large-minimalistic-bold" width={24} />
-          )}
-        </Avatar>
-      </Badge>
-    </Box>
-  );
-
   const renderMenuActions = () => (
     <CustomPopover
       open={menuActions.open}
@@ -189,10 +151,7 @@ function RowItem({ row }: RowItemProps) {
     <>
       <TableRow>
         <TableCell>
-          <Box sx={{ gap: 2, display: 'flex', alignItems: 'center' }}>
-            {renderAvatar()}
-            <ListItemText primary={row.message} secondary={row.category} />
-          </Box>
+          <ListItemText primary={row.message} secondary={row.category} />
         </TableCell>
 
         <TableCell>

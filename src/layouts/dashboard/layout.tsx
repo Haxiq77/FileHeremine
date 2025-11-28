@@ -6,9 +6,11 @@ import type { MainSectionProps, HeaderSectionProps, LayoutSectionProps } from '.
 
 import { merge } from 'es-toolkit';
 import { useBoolean } from 'minimal-shared/hooks';
+import { usePathname } from 'src/routes/hooks';
 
 import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
+import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { iconButtonClasses } from '@mui/material/IconButton';
 
@@ -24,6 +26,7 @@ import { NavMobile } from './nav-mobile';
 import { VerticalDivider } from './content';
 import { NavVertical } from './nav-vertical';
 import { NavHorizontal } from './nav-horizontal';
+import { NavYearEnd } from './nav-year-end';
 import { _account } from '../nav-config-account';
 import { Searchbar } from '../components/searchbar';
 import { _workspaces } from '../nav-config-workspace';
@@ -37,6 +40,13 @@ import { navData as dashboardNavData } from '../nav-config-dashboard';
 import { dashboardLayoutVars, dashboardNavColorVars } from './css-vars';
 import { NotificationsDrawer } from '../components/notifications-drawer';
 import { MainSection, layoutClasses, HeaderSection, LayoutSection } from '../core';
+import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
+import { Iconify } from 'src/components/iconify';
+import { paths } from 'src/routes/paths';
+import { RouterLink } from 'src/routes/components';
+import Chip from '@mui/material/Chip';
+import IconButton from '@mui/material/IconButton';
+import Link from '@mui/material/Link';
 
 // ----------------------------------------------------------------------
 
@@ -71,6 +81,13 @@ export function DashboardLayout({
   const { value: open, onFalse: onClose, onTrue: onOpen } = useBoolean();
 
   const navData = slotProps?.nav?.data ?? dashboardNavData;
+  
+  // Check if we're on a company level page
+  const pathname = usePathname();
+  const isCompanyLevelPage = pathname?.startsWith('/dashboard/company/') && pathname !== '/dashboard/company';
+  
+  // Extract company ID from pathname for company level pages
+  const companyId = isCompanyLevelPage ? pathname?.split('/').pop() : null;
 
   const isNavMini = settings.state.navLayout === 'mini';
   const isNavHorizontal = settings.state.navLayout === 'horizontal';
@@ -143,6 +160,59 @@ export function DashboardLayout({
             data={_workspaces}
             sx={{ ...(isNavHorizontal && { color: 'var(--layout-nav-text-primary-color)' }) }}
           />
+
+          {/** @slot Company Breadcrumb - Only on company level pages */}
+          {isCompanyLevelPage && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, ml: 2 }}>
+              {/* <Typography variant="body2" sx={{ color: 'text.primary', fontWeight: 500 }}>
+                Qettel Sdn Bhd
+              </Typography> */}
+              {/* <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip label="Free" size="small" sx={{ bgcolor: 'grey.100', color: 'text.secondary', height: 20 }} />
+                <IconButton size="small" sx={{ color: 'text.secondary', p: 0.5, width: 20, height: 20 }}>
+                  <Iconify icon="eva:arrow-ios-downward-fill" width={14} />
+                </IconButton>
+              </Box> */}
+              <Box
+                component="span"
+                sx={{
+                  width: 4,
+                  height: 4,
+                  borderRadius: '50%',
+                  bgcolor: 'text.disabled',
+                  mx: 0.5,
+                }}
+              />
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Link
+                  component={RouterLink}
+                  href={paths.dashboard.dashboard}
+                  sx={{
+                    typography: 'body2',
+                    color: 'text.secondary',
+                    textDecoration: 'none',
+                    '&:hover': {
+                      color: 'text.primary',
+                    },
+                  }}
+                >
+                  Dashboard
+                </Link>
+                <Box
+                  component="span"
+                  sx={{
+                    width: 4,
+                    height: 4,
+                    borderRadius: '50%',
+                    bgcolor: 'text.disabled',
+                  }}
+                />
+                <Typography variant="body2" sx={{ color: 'text.primary' }}>
+                  Companies
+                </Typography>
+              </Box>
+            </Box>
+          )}
         </>
       ),
       rightArea: (
@@ -180,21 +250,32 @@ export function DashboardLayout({
     );
   };
 
-  const renderSidebar = () => (
-    <NavVertical
-      data={navData}
-      isNavMini={isNavMini}
-      layoutQuery={layoutQuery}
-      cssVars={navVars.section}
-      checkPermissions={canDisplayItemByRole}
-      onToggleNav={() =>
-        settings.setField(
-          'navLayout',
-          settings.state.navLayout === 'vertical' ? 'mini' : 'vertical'
-        )
-      }
-    />
-  );
+  const renderSidebar = () => {
+    if (isCompanyLevelPage) {
+      return (
+        <NavYearEnd
+          layoutQuery={layoutQuery}
+          cssVars={navVars.section}
+        />
+      );
+    }
+    
+    return (
+      <NavVertical
+        data={navData}
+        isNavMini={isNavMini}
+        layoutQuery={layoutQuery}
+        cssVars={navVars.section}
+        checkPermissions={canDisplayItemByRole}
+        onToggleNav={() =>
+          settings.setField(
+            'navLayout',
+            settings.state.navLayout === 'vertical' ? 'mini' : 'vertical'
+          )
+        }
+      />
+    );
+  };
 
   const renderFooter = () => null;
 

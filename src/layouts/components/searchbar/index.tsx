@@ -152,15 +152,16 @@ export function Searchbar({ data: navItems = [], sx, ...other }: SearchbarProps)
         const matchesTitle = match(item.title, searchQuery, { insideWords: true });
         const partsTitle = parse(item.title, matchesTitle);
 
-        const matchesPath = match(item.path, searchQuery, { insideWords: true });
-        const partsPath = parse(item.path, matchesPath);
+        const path = item.path || '';
+        const matchesPath = path ? match(path, searchQuery, { insideWords: true }) : [];
+        const partsPath = path ? parse(path, matchesPath) : [];
 
         return (
-          <MenuItem disableRipple key={`${item.title}${item.path}`}>
+          <MenuItem disableRipple key={`${item.title}${item.path || ''}`}>
             <ResultItem
               path={partsPath}
               title={partsTitle}
-              href={item.path}
+              href={item.path || '#'}
               labels={item.group.split('.')}
               onClick={handleClose}
             />

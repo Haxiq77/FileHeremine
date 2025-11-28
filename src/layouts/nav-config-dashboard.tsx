@@ -70,7 +70,9 @@ export const navData: NavSectionProps['data'] = [
     items: [
       { title: 'App', path: paths.dashboard.root, icon: ICONS.dashboard },
       { title: 'Dashboard', path: paths.dashboard.dashboard, icon: ICONS.dashboard },
+      { title: 'Company Profile', path: paths.dashboard.companyProfile, icon: ICONS.user },
       { title: 'PBC Settings', path: paths.dashboard.pbcSettings.root, icon: ICONS.params },
+      { title: 'Payment & Invoice', path: paths.dashboard.paymentInvoice, icon: ICONS.banking },
       { title: 'Ecommerce', path: paths.dashboard.general.ecommerce, icon: ICONS.ecommerce },
       { title: 'Analytics', path: paths.dashboard.general.analytics, icon: ICONS.analytics },
       { title: 'Banking', path: paths.dashboard.general.banking, icon: ICONS.banking },

@@ -25,6 +25,8 @@ import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Switch from '@mui/material/Switch';
+import Tooltip from '@mui/material/Tooltip';
 import Divider from '@mui/material/Divider';
 import Link from '@mui/material/Link';
 import { useTheme } from '@mui/material/styles';
@@ -62,6 +64,11 @@ export function OverviewPbcSettingsView() {
   const [currentSubpage, setCurrentSubpage] = useState('audit');
   const [serviceType, setServiceType] = useState('audit');
   const [requestDirection, setRequestDirection] = useState('provided-by-client');
+  const [expandedDescriptionId, setExpandedDescriptionId] = useState<string | null>(null);
+  const [editingRowId, setEditingRowId] = useState<string | null>(null);
+  const [editingRowIdProvidedToClient, setEditingRowIdProvidedToClient] = useState<string | null>(null);
+  const [editingRowIdProvidedByClient, setEditingRowIdProvidedByClient] = useState<string | null>(null);
+  const [editingRowIdInternal, setEditingRowIdInternal] = useState<string | null>(null);
 
   // Request Items State
   type IRequestItem = {
@@ -72,6 +79,7 @@ export function OverviewPbcSettingsView() {
     clientAction: string;
     reminderPolicy: string;
     dueOffset: string;
+    isActive: boolean;
   };
 
   const [requestItemsProvidedToClient, setRequestItemsProvidedToClient] = useState<IRequestItem[]>([
@@ -83,6 +91,7 @@ export function OverviewPbcSettingsView() {
       clientAction: 'review',
       reminderPolicy: '3 days',
       dueOffset: '7 days [dateline]',
+      isActive: true,
     },
     {
       id: '2',
@@ -92,6 +101,7 @@ export function OverviewPbcSettingsView() {
       clientAction: 'approve',
       reminderPolicy: '7 days',
       dueOffset: '5 days [dateline]',
+      isActive: true,
     },
   ]);
 
@@ -104,6 +114,7 @@ export function OverviewPbcSettingsView() {
       clientAction: 'review',
       reminderPolicy: '3 days',
       dueOffset: '7 days [dateline]',
+      isActive: true,
     },
     {
       id: '2',
@@ -113,6 +124,7 @@ export function OverviewPbcSettingsView() {
       clientAction: 'approve',
       reminderPolicy: '7 days',
       dueOffset: '5 days [dateline]',
+      isActive: true,
     },
   ]);
 
@@ -125,6 +137,7 @@ export function OverviewPbcSettingsView() {
       clientAction: '',
       reminderPolicy: '5 days',
       dueOffset: '10 days [dateline]',
+      isActive: true,
     },
     {
       id: '2',
@@ -134,6 +147,7 @@ export function OverviewPbcSettingsView() {
       clientAction: '',
       reminderPolicy: '7 days',
       dueOffset: '14 days [dateline]',
+      isActive: true,
     },
   ]);
 
@@ -147,6 +161,7 @@ export function OverviewPbcSettingsView() {
         clientAction: '',
         reminderPolicy: '',
         dueOffset: '',
+        isActive: true,
       };
       if (direction === 'provided-to-client') {
         setRequestItemsProvidedToClient((prev) => [...prev, newItem]);
@@ -176,7 +191,7 @@ export function OverviewPbcSettingsView() {
     (
       id: string,
       field: keyof IRequestItem,
-      value: string,
+      value: string | boolean,
       direction: 'provided-to-client' | 'provided-by-client' | 'internal'
     ) => {
       if (direction === 'provided-to-client') {
@@ -190,6 +205,25 @@ export function OverviewPbcSettingsView() {
       } else {
         setRequestItemsInternal((prev) =>
           prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
+        );
+      }
+    },
+    []
+  );
+
+  const handleToggleActive = useCallback(
+    (id: string, direction: 'provided-to-client' | 'provided-by-client' | 'internal') => {
+      if (direction === 'provided-to-client') {
+        setRequestItemsProvidedToClient((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, isActive: !item.isActive } : item))
+        );
+      } else if (direction === 'provided-by-client') {
+        setRequestItemsProvidedByClient((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, isActive: !item.isActive } : item))
+        );
+      } else {
+        setRequestItemsInternal((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, isActive: !item.isActive } : item))
         );
       }
     },
@@ -221,6 +255,427 @@ export function OverviewPbcSettingsView() {
   const handleRequestDirectionChange = useCallback((value: string) => {
     setRequestDirection(value);
   }, []);
+
+  // Helper function to render a table for a specific request direction
+  const renderTable = useCallback((
+    direction: 'provided-by-client' | 'provided-to-client' | 'internal',
+    title: string,
+    items: IRequestItem[],
+    editingRowId: string | null,
+    setEditingRowId: (id: string | null) => void
+  ) => {
+    return (
+      <Card key={direction}>
+        <Box sx={{ p: 3 }}>
+          {/* Header with Title and Add Template Button */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+            <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
+              {title}
+            </Typography>
+            <Button
+              variant="contained"
+              startIcon={<Iconify icon="solar:add-circle-bold" />}
+              onClick={() => {
+                handleAddRequestItem(direction);
+              }}
+            >
+              Add template
+            </Button>
+          </Box>
+
+          {/* Request Items Table */}
+          <Table size="small" sx={{ minWidth: 800 }}>
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>SECTION</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>TITLE</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
+                  DESCRIPTION / INSTRUCTIONS
+                </TableCell>
+                {direction === 'provided-to-client' && (
+                  <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>CLIENT'S ACTION</TableCell>
+                )}
+                <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>REMINDER POLICY</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>DUE OFFSET</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>ACTIONS</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {items.map((item) => {
+                const isEditing = editingRowId === item.id;
+                return (
+                  <TableRow 
+                    key={item.id} 
+                    hover 
+                    sx={{ 
+                      '& .MuiTableCell-root': { py: 1 },
+                      opacity: item.isActive ? 1 : 0.6,
+                      ...(!item.isActive && {
+                        '& *': {
+                          color: 'text.disabled !important',
+                        },
+                      }),
+                    }}
+                  >
+                    <TableCell>
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            cursor: item.isActive ? 'grab' : 'not-allowed',
+                            '&:active': {
+                              cursor: item.isActive ? 'grabbing' : 'not-allowed',
+                            },
+                          }}
+                        >
+                          <Iconify
+                            icon="solar:list-bold"
+                            width={18}
+                            sx={{
+                              color: item.isActive ? 'text.secondary' : 'text.disabled',
+                              pointerEvents: 'none',
+                            }}
+                          />
+                        </Box>
+                        <Switch
+                          size="small"
+                          checked={item.isActive}
+                          onChange={() => handleToggleActive(item.id, direction)}
+                          color="primary"
+                          disabled={false}
+                        />
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                      {isEditing ? (
+                        <Select
+                          size="small"
+                          value={item.section || ''}
+                          onChange={(e) =>
+                            handleUpdateRequestItem(
+                              item.id,
+                              'section',
+                              e.target.value,
+                              direction
+                            )
+                          }
+                          displayEmpty
+                          disabled={!item.isActive}
+                          sx={{ minWidth: 150, textTransform: 'none' }}
+                        >
+                          {!item.section && <MenuItem value="">Select section</MenuItem>}
+                          {direction === 'internal'
+                            ? [
+                                <MenuItem key="internal-review" value="Internal review">
+                                  Internal review
+                                </MenuItem>,
+                                <MenuItem key="quality-assurance" value="Quality assurance">
+                                  Quality assurance
+                                </MenuItem>,
+                                <MenuItem key="compliance-check" value="Compliance check">
+                                  Compliance check
+                                </MenuItem>,
+                                <MenuItem key="process-doc" value="Process documentation">
+                                  Process documentation
+                                </MenuItem>,
+                                <MenuItem key="risk-assessment" value="Risk assessment">
+                                  Risk assessment
+                                </MenuItem>,
+                                <MenuItem key="other-internal" value="Other">
+                                  Other
+                                </MenuItem>,
+                              ]
+                            : [
+                                <MenuItem key="bank-cash" value="Bank & cash">
+                                  Bank & cash
+                                </MenuItem>,
+                                <MenuItem key="fixed-assets" value="Fixed assets">
+                                  Fixed assets
+                                </MenuItem>,
+                                <MenuItem key="accounts-receivable" value="Accounts receivable">
+                                  Accounts receivable
+                                </MenuItem>,
+                                <MenuItem key="inventory" value="Inventory">
+                                  Inventory
+                                </MenuItem>,
+                                <MenuItem key="other" value="Other">
+                                  Other
+                                </MenuItem>,
+                              ]}
+                        </Select>
+                      ) : (
+                        <Typography variant="body2">{item.section || '-'}</Typography>
+                      )}
+                        </Box>
+                      </Stack>
+                    </TableCell>
+                    <TableCell>
+                      {isEditing ? (
+                        <TextField
+                          size="small"
+                          value={item.requestTitle}
+                          onChange={(e) =>
+                            handleUpdateRequestItem(
+                              item.id,
+                              'requestTitle',
+                              e.target.value,
+                              direction
+                            )
+                          }
+                          placeholder="Request title"
+                          disabled={!item.isActive}
+                          sx={{ width: '100%' }}
+                          slotProps={{
+                            input: {
+                              sx: { textTransform: 'none' },
+                            },
+                          }}
+                        />
+                      ) : (
+                        <Typography variant="body2">{item.requestTitle || '-'}</Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {isEditing ? (
+                        <Box sx={{ position: 'relative', width: '100%' }}>
+                          {expandedDescriptionId === item.id && (
+                            <IconButton
+                              size="small"
+                              onClick={() => setExpandedDescriptionId(null)}
+                              sx={{
+                                position: 'absolute',
+                                top: 4,
+                                right: 4,
+                                zIndex: 1,
+                                bgcolor: 'background.paper',
+                                '&:hover': {
+                                  bgcolor: 'action.hover',
+                                },
+                              }}
+                            >
+                              <Iconify icon="solar:close-circle-bold" width={18} />
+                            </IconButton>
+                          )}
+                          <TextField
+                            size="small"
+                            multiline
+                            rows={expandedDescriptionId === item.id ? 5 : 1}
+                            value={item.description}
+                            onChange={(e) =>
+                              handleUpdateRequestItem(
+                                item.id,
+                                'description',
+                                e.target.value,
+                                direction
+                              )
+                            }
+                            onDoubleClick={() => setExpandedDescriptionId(item.id)}
+                            placeholder="Description / Instructions"
+                            sx={{ 
+                              width: '100%',
+                              '& .MuiInputBase-root': {
+                                overflow: expandedDescriptionId === item.id ? 'auto' : 'hidden',
+                              },
+                              '& .MuiInputBase-input': {
+                                overflow: expandedDescriptionId === item.id ? 'auto !important' : 'hidden !important',
+                                overflowY: expandedDescriptionId === item.id ? 'auto !important' : 'hidden !important',
+                              },
+                              '& textarea': {
+                                overflow: expandedDescriptionId === item.id ? 'auto !important' : 'hidden !important',
+                                overflowY: expandedDescriptionId === item.id ? 'auto !important' : 'hidden !important',
+                              },
+                            }}
+                            slotProps={{
+                              input: {
+                                sx: { 
+                                  textTransform: 'none', 
+                                  fontSize: '0.875rem',
+                                },
+                              },
+                            }}
+                          />
+                        </Box>
+                      ) : (
+                        <Tooltip title={item.description || '-'} arrow placement="top">
+                          <Typography 
+                            variant="body2" 
+                            sx={{ 
+                              maxWidth: 350,
+                              maxHeight: 60,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              display: '-webkit-box',
+                              WebkitLineClamp: 3,
+                              WebkitBoxOrient: 'vertical',
+                              lineHeight: 1.5,
+                              wordBreak: 'break-word',
+                            }}
+                          >
+                            {item.description || '-'}
+                          </Typography>
+                        </Tooltip>
+                      )}
+                    </TableCell>
+                    {direction === 'provided-to-client' && (
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        {isEditing ? (
+                          <Select
+                            size="small"
+                            value={item.clientAction}
+                            onChange={(e) =>
+                              handleUpdateRequestItem(
+                                item.id,
+                                'clientAction',
+                                e.target.value,
+                                direction
+                              )
+                            }
+                            disabled={!item.isActive}
+                            sx={{ minWidth: 150, textTransform: 'none', mx: 'auto' }}
+                          >
+                            <MenuItem value="review">Review</MenuItem>
+                            <MenuItem value="approve">Approve</MenuItem>
+                            <MenuItem value="sign">Sign</MenuItem>
+                          </Select>
+                        ) : (
+                          <Typography variant="body2" sx={{ textTransform: 'capitalize', textAlign: 'center' }}>{item.clientAction || '-'}</Typography>
+                        )}
+                      </TableCell>
+                    )}
+                    <TableCell sx={{ textAlign: 'center', verticalAlign: 'middle' }}>
+                      {isEditing ? (
+                        <Select
+                          size="small"
+                          value={item.reminderPolicy}
+                          onChange={(e) =>
+                            handleUpdateRequestItem(
+                              item.id,
+                              'reminderPolicy',
+                              e.target.value,
+                              direction
+                            )
+                          }
+                          disabled={!item.isActive}
+                          sx={{ minWidth: 150, textTransform: 'none', mx: 'auto' }}
+                        >
+                          <MenuItem value="3 days">3 days</MenuItem>
+                          <MenuItem value="7 days">7 days</MenuItem>
+                          <MenuItem value="14 days">14 days</MenuItem>
+                          <MenuItem value="30 days">30 days</MenuItem>
+                        </Select>
+                      ) : (
+                        <Typography variant="body2" sx={{ textAlign: 'center' }}>{item.reminderPolicy || '-'}</Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {isEditing ? (
+                        <Select
+                          size="small"
+                          value={item.dueOffset}
+                          onChange={(e) =>
+                            handleUpdateRequestItem(
+                              item.id,
+                              'dueOffset',
+                              e.target.value,
+                              direction
+                            )
+                          }
+                          disabled={!item.isActive}
+                          sx={{ minWidth: 150, textTransform: 'none' }}
+                          renderValue={(value) => {
+                            if (!value) return '-';
+                            const parts = value.split(' [dateline]');
+                            return (
+                              <Box component="span">
+                                {parts[0]}
+                                {parts[1] !== undefined && (
+                                  <Box component="span" sx={{ color: 'text.secondary' }}>
+                                    {' [dateline]'}
+                                  </Box>
+                                )}
+                              </Box>
+                            );
+                          }}
+                        >
+                          <MenuItem value="7 days [dateline]">
+                            <Box component="span">7 days <Box component="span" sx={{ color: 'text.secondary' }}>[dateline]</Box></Box>
+                          </MenuItem>
+                          <MenuItem value="5 days [dateline]">
+                            <Box component="span">5 days <Box component="span" sx={{ color: 'text.secondary' }}>[dateline]</Box></Box>
+                          </MenuItem>
+                          <MenuItem value="3 days [dateline]">
+                            <Box component="span">3 days <Box component="span" sx={{ color: 'text.secondary' }}>[dateline]</Box></Box>
+                          </MenuItem>
+                          <MenuItem value="1 day [dateline]">
+                            <Box component="span">1 day <Box component="span" sx={{ color: 'text.secondary' }}>[dateline]</Box></Box>
+                          </MenuItem>
+                        </Select>
+                      ) : (
+                        <Typography variant="body2">
+                          {item.dueOffset ? (
+                            (() => {
+                              const parts = item.dueOffset.split(' [dateline]');
+                              return (
+                                <>
+                                  {parts[0]}
+                                  {parts[1] !== undefined && (
+                                    <Box component="span" sx={{ color: 'text.secondary' }}>
+                                      {' [dateline]'}
+                                    </Box>
+                                  )}
+                                </>
+                              );
+                            })()
+                          ) : (
+                            '-'
+                          )}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <IconButton
+                          size="small"
+                          onClick={() => {
+                            if (editingRowId === item.id) {
+                              setEditingRowId(null);
+                            } else {
+                              setEditingRowId(item.id);
+                            }
+                          }}
+                          sx={{
+                            color: isEditing ? 'primary.main' : 'text.secondary',
+                          }}
+                        >
+                          <Iconify icon="solar:pen-bold" width={18} />
+                        </IconButton>
+                        <Link
+                          component="button"
+                          onClick={() =>
+                            handleRemoveRequestItem(item.id, direction)
+                          }
+                          sx={{
+                            color: 'error.main',
+                            cursor: 'pointer',
+                            textDecoration: 'none',
+                            typography: 'body2',
+                            '&:hover': {
+                              textDecoration: 'underline',
+                            },
+                          }}
+                        >
+                          Delete
+                        </Link>
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Box>
+      </Card>
+    );
+  }, [serviceType, expandedDescriptionId, handleAddRequestItem, handleUpdateRequestItem, handleRemoveRequestItem]);
 
   const TABS = [
     { value: 'request-templates', label: 'Request templates & reminders' },
@@ -320,7 +775,7 @@ export function OverviewPbcSettingsView() {
           {currentTab === 'request-templates' && (
             <Box>
               {/* Subpages Navigation */}
-              <Box sx={{ mb: 3 }}>
+              <Box sx={{ mb: 1, mt: -1 }}>
                 <Tabs
                   value={currentSubpage}
                   onChange={handleChangeSubpage}
@@ -335,356 +790,35 @@ export function OverviewPbcSettingsView() {
                 </Tabs>
               </Box>
 
-              {/* Filter Section */}
-              <Box sx={{ mb: 1 }}>
-                {/* SERVICE TYPE Filter */}
-                {/* <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 3 }}>
-                  <Typography variant="subtitle2" sx={{ minWidth: 140, fontWeight: 'bold', textTransform: 'uppercase' }}>
-                    SERVICE TYPE
-                  </Typography>
-                  <Stack direction="row" spacing={1}>
-                    {SERVICE_TYPES.map((type) => (
-                      <Button
-                        key={type.value}
-                        variant={serviceType === type.value ? 'contained' : 'outlined'}
-                        onClick={() => handleServiceTypeChange(type.value)}
-                        sx={{
-                          borderRadius: 2,
-                          textTransform: 'none',
-                          px: 2,
-                          py: 0.75,
-                          ...(serviceType === type.value
-                            ? {
-                                bgcolor: 'primary.main',
-                                color: 'common.white',
-                                '&:hover': {
-                                  bgcolor: 'primary.dark',
-                                },
-                              }
-                            : {
-                                bgcolor: 'common.white',
-                                color: 'text.primary',
-                                borderColor: 'grey.300',
-                                '&:hover': {
-                                  borderColor: 'grey.400',
-                                  bgcolor: 'grey.50',
-                                },
-                              }),
-                        }}
-                      >
-                        {type.label}
-                      </Button>
-                    ))}
-                  </Stack>
-                </Stack> */}
+              {/* All 3 Tables Displayed Simultaneously */}
+              <Stack spacing={4} sx={{ mt: 2 }}>
+                {/* Provided by client Table */}
+                {renderTable(
+                  'provided-by-client',
+                  'Provided by client',
+                  requestItemsProvidedByClient,
+                  editingRowIdProvidedByClient,
+                  setEditingRowIdProvidedByClient
+                )}
 
-                {/* REQUEST DIRECTION Filter - Dropdown */}
-                <FormControl sx={{ minWidth: 200 }}>
-                  <Select
-                    value={requestDirection}
-                    onChange={(e) => handleRequestDirectionChange(e.target.value)}
-                    displayEmpty
-                    sx={{
-                      borderRadius: 2,
-                      bgcolor: 'common.white',
-                      '& .MuiSelect-select': {
-                        py: 1,
-                        px: 1.5,
-                        textTransform: 'none',
-                      },
-                    }}
-                  >
-                    {REQUEST_DIRECTIONS.map((direction) => (
-                      <MenuItem key={direction.value} value={direction.value}>
-                        {direction.label}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              </Box>
+                {/* Provided to client Table */}
+                {renderTable(
+                  'provided-to-client',
+                  'Provided to client',
+                  requestItemsProvidedToClient,
+                  editingRowIdProvidedToClient,
+                  setEditingRowIdProvidedToClient
+                )}
 
-              {/* Table Content - Shows one table at a time based on filters */}
-              {requestDirection === 'provided-to-client' ||
-              requestDirection === 'provided-by-client' ||
-              requestDirection === 'internal' ? (
-                <Card sx={{ mt: 1 }}>
-                  <Box sx={{ p: 3 }}>
-                    {/* Header with Add Link */}
-                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 3 }}>
-                      <Link
-                        component="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          handleAddRequestItem(
-                            requestDirection as 'provided-to-client' | 'provided-by-client' | 'internal'
-                          );
-                        }}
-                        sx={{
-                          color: 'primary.main',
-                          cursor: 'pointer',
-                          textDecoration: 'none',
-                          typography: 'body2',
-                          '&:hover': {
-                            textDecoration: 'underline',
-                          },
-                        }}
-                      >
-                        + Add another request item
-                      </Link>
-                    </Box>
-
-                    {/* Request Items Table - Styled like invoice edit page */}
-                    <Table sx={{ minWidth: 800 }}>
-                      <TableHead>
-                        <TableRow>
-                          <TableCell sx={{ typography: 'subtitle2', fontWeight: 'bold' }}>SECTION</TableCell>
-                          <TableCell sx={{ typography: 'subtitle2', fontWeight: 'bold' }}>REQUEST TITLE</TableCell>
-                          <TableCell sx={{ typography: 'subtitle2', fontWeight: 'bold' }}>
-                            DESCRIPTION / INSTRUCTIONS
-                          </TableCell>
-                          {requestDirection === 'provided-to-client' && (
-                            <TableCell sx={{ typography: 'subtitle2', fontWeight: 'bold' }}>CLIENT'S ACTION</TableCell>
-                          )}
-                          <TableCell sx={{ typography: 'subtitle2', fontWeight: 'bold' }}>REMINDER POLICY</TableCell>
-                          <TableCell sx={{ typography: 'subtitle2', fontWeight: 'bold' }}>DUE OFFSET</TableCell>
-                          <TableCell sx={{ typography: 'subtitle2', fontWeight: 'bold' }}>ACTIONS</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {(requestDirection === 'provided-to-client'
-                          ? requestItemsProvidedToClient
-                          : requestDirection === 'provided-by-client'
-                            ? requestItemsProvidedByClient
-                            : requestItemsInternal
-                        ).map((item) => (
-                          <TableRow key={item.id}>
-                            <TableCell>
-                              <Select
-                                size="small"
-                                value={item.section || ''}
-                                onChange={(e) =>
-                                  handleUpdateRequestItem(
-                                    item.id,
-                                    'section',
-                                    e.target.value,
-                                    requestDirection as 'provided-to-client' | 'provided-by-client' | 'internal'
-                                  )
-                                }
-                                displayEmpty
-                                sx={{ minWidth: 150, textTransform: 'none' }}
-                              >
-                                {!item.section && <MenuItem value="">Select section</MenuItem>}
-                                {requestDirection === 'internal'
-                                  ? [
-                                      <MenuItem key="internal-review" value="Internal review">
-                                        Internal review
-                                      </MenuItem>,
-                                      <MenuItem key="quality-assurance" value="Quality assurance">
-                                        Quality assurance
-                                      </MenuItem>,
-                                      <MenuItem key="compliance-check" value="Compliance check">
-                                        Compliance check
-                                      </MenuItem>,
-                                      <MenuItem key="process-doc" value="Process documentation">
-                                        Process documentation
-                                      </MenuItem>,
-                                      <MenuItem key="risk-assessment" value="Risk assessment">
-                                        Risk assessment
-                                      </MenuItem>,
-                                      <MenuItem key="other-internal" value="Other">
-                                        Other
-                                      </MenuItem>,
-                                    ]
-                                  : [
-                                      <MenuItem key="bank-cash" value="Bank & cash">
-                                        Bank & cash
-                                      </MenuItem>,
-                                      <MenuItem key="fixed-assets" value="Fixed assets">
-                                        Fixed assets
-                                      </MenuItem>,
-                                      <MenuItem key="accounts-receivable" value="Accounts receivable">
-                                        Accounts receivable
-                                      </MenuItem>,
-                                      <MenuItem key="inventory" value="Inventory">
-                                        Inventory
-                                      </MenuItem>,
-                                      <MenuItem key="other" value="Other">
-                                        Other
-                                      </MenuItem>,
-                                    ]}
-                              </Select>
-                            </TableCell>
-                            <TableCell>
-                              <TextField
-                                size="small"
-                                value={item.requestTitle}
-                                onChange={(e) =>
-                                  handleUpdateRequestItem(
-                                    item.id,
-                                    'requestTitle',
-                                    e.target.value,
-                                    requestDirection as 'provided-to-client' | 'provided-by-client' | 'internal'
-                                  )
-                                }
-                                placeholder="Request title"
-                                sx={{ width: '100%' }}
-                                slotProps={{
-                                  input: {
-                                    sx: { textTransform: 'none' },
-                                  },
-                                }}
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <TextField
-                                size="small"
-                                multiline
-                                rows={3}
-                                value={item.description}
-                                onChange={(e) =>
-                                  handleUpdateRequestItem(
-                                    item.id,
-                                    'description',
-                                    e.target.value,
-                                    requestDirection as 'provided-to-client' | 'provided-by-client' | 'internal'
-                                  )
-                                }
-                                placeholder="Description / Instructions"
-                                sx={{ width: '100%' }}
-                                slotProps={{
-                                  input: {
-                                    sx: { textTransform: 'none', fontSize: '0.875rem' },
-                                  },
-                                }}
-                              />
-                            </TableCell>
-                            {requestDirection === 'provided-to-client' && (
-                              <TableCell>
-                                <Select
-                                  size="small"
-                                  value={item.clientAction}
-                                  onChange={(e) =>
-                                    handleUpdateRequestItem(
-                                      item.id,
-                                      'clientAction',
-                                      e.target.value,
-                                      requestDirection as 'provided-to-client' | 'provided-by-client' | 'internal'
-                                    )
-                                  }
-                                  sx={{ minWidth: 150, textTransform: 'none' }}
-                                >
-                                  <MenuItem value="review">Review</MenuItem>
-                                  <MenuItem value="approve">Approve</MenuItem>
-                                  <MenuItem value="sign">Sign</MenuItem>
-                                </Select>
-                              </TableCell>
-                            )}
-                            <TableCell>
-                              <Select
-                                size="small"
-                                value={item.reminderPolicy}
-                                onChange={(e) =>
-                                  handleUpdateRequestItem(
-                                    item.id,
-                                    'reminderPolicy',
-                                    e.target.value,
-                                    requestDirection as 'provided-to-client' | 'provided-by-client' | 'internal'
-                                  )
-                                }
-                                sx={{ minWidth: 150, textTransform: 'none' }}
-                              >
-                                <MenuItem value="3 days">3 days</MenuItem>
-                                <MenuItem value="7 days">7 days</MenuItem>
-                                <MenuItem value="14 days">14 days</MenuItem>
-                                <MenuItem value="30 days">30 days</MenuItem>
-                              </Select>
-                            </TableCell>
-                            <TableCell>
-                              <Select
-                                size="small"
-                                value={item.dueOffset}
-                                onChange={(e) =>
-                                  handleUpdateRequestItem(
-                                    item.id,
-                                    'dueOffset',
-                                    e.target.value,
-                                    requestDirection as 'provided-to-client' | 'provided-by-client' | 'internal'
-                                  )
-                                }
-                                sx={{ minWidth: 150, textTransform: 'none' }}
-                              >
-                                <MenuItem value="7 days [dateline]">7 days [dateline]</MenuItem>
-                                <MenuItem value="5 days [dateline]">5 days [dateline]</MenuItem>
-                                <MenuItem value="3 days [dateline]">3 days [dateline]</MenuItem>
-                                <MenuItem value="1 day [dateline]">1 day [dateline]</MenuItem>
-                              </Select>
-                            </TableCell>
-                            <TableCell>
-                              <Link
-                                component="button"
-                                onClick={() =>
-                                  handleRemoveRequestItem(
-                                    item.id,
-                                    requestDirection as 'provided-to-client' | 'provided-by-client' | 'internal'
-                                  )
-                                }
-                                sx={{
-                                  color: 'error.main',
-                                  cursor: 'pointer',
-                                  textDecoration: 'none',
-                                  typography: 'body2',
-                                  '&:hover': {
-                                    textDecoration: 'underline',
-                                  },
-                                }}
-                              >
-                                Delete
-                              </Link>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-
-                    {/* Description Text */}
-                    <Typography variant="body2" sx={{ mt: 3, color: 'text.secondary' }}>
-                      These request items will be used when you generate a PBC list for{' '}
-                      <Box component="span" sx={{ fontWeight: 'bold' }}>
-                        {SUBPAGES.find((s) => s.value === serviceType)?.label}
-                      </Box>{' '}
-                      •{' '}
-                      <Box component="span" sx={{ fontWeight: 'bold' }}>
-                        {REQUEST_DIRECTIONS.find((d) => d.value === requestDirection)?.label}
-                      </Box>
-                      .
-                    </Typography>
-
-                    {/* Action Buttons */}
-                    <Stack direction="row" spacing={2} justifyContent="flex-end" sx={{ mt: 3 }}>
-                      <Button variant="outlined" onClick={() => {}}>
-                        Discard changes
-                      </Button>
-                      <Button
-                        variant="contained"
-                        startIcon={<Iconify icon="solar:check-circle-bold" />}
-                        onClick={() => {}}
-                      >
-                        Save template
-                      </Button>
-                    </Stack>
-                  </Box>
-                </Card>
-              ) : (
-                <Box>
-                  <Typography variant="h6" sx={{ mb: 1.5 }}>
-                    {SUBPAGES.find((s) => s.value === serviceType)?.label} - {REQUEST_DIRECTIONS.find((d) => d.value === requestDirection)?.label}
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Table content for {SUBPAGES.find((s) => s.value === serviceType)?.label} /{' '}
-                    {REQUEST_DIRECTIONS.find((d) => d.value === requestDirection)?.label} will be displayed here.
-                  </Typography>
-                </Box>
-              )}
+                {/* Internal Table */}
+                {renderTable(
+                  'internal',
+                  'Internal',
+                  requestItemsInternal,
+                  editingRowIdInternal,
+                  setEditingRowIdInternal
+                )}
+              </Stack>
             </Box>
           )}
 

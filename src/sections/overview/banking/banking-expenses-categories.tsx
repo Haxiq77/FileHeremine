@@ -60,22 +60,26 @@ export function BankingExpensesCategories({ title, subheader, chart, sx, ...othe
 
       <Box
         sx={{
-          pt: 4,
-          pb: 3,
-          rowGap: 3,
-          columnGap: 5,
+          pt: chart.options?.chart?.width ? 2 : 4,
+          pb: chart.options?.chart?.width ? 1.5 : 3,
+          rowGap: chart.options?.chart?.width ? 1.5 : 3,
+          columnGap: chart.options?.chart?.width ? 2.5 : 5,
           display: 'flex',
-          flexWrap: 'wrap',
+          flexWrap: chart.options?.chart?.width ? 'nowrap' : 'wrap',
           alignItems: 'center',
-          justifyContent: 'center',
+          justifyContent: chart.options?.chart?.width ? 'flex-start' : 'center',
         }}
       >
         <Chart
           type="polarArea"
           series={chartSeries}
           options={chartOptions}
-          slotProps={{ loading: { p: 3 } }}
-          sx={{ width: { xs: 240, md: 280 }, height: { xs: 240, md: 280 } }}
+          slotProps={{ loading: { p: chart.options?.chart?.width ? 1.5 : 3 } }}
+          sx={{ 
+            width: chart.options?.chart?.width ? chart.options.chart.width : { xs: 240, md: 280 }, 
+            height: chart.options?.chart?.height ? chart.options.chart.height : { xs: 240, md: 280 },
+            flexShrink: 0,
+          }}
         />
 
         <ChartLegends
@@ -83,7 +87,14 @@ export function BankingExpensesCategories({ title, subheader, chart, sx, ...othe
           labels={chartOptions?.labels}
           icons={chart.icons}
           sublabels={chart.series.map((item) => fCurrency(item.value))}
-          sx={{ gap: 2.5, display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)' }}
+          sx={{ 
+            gap: chart.options?.chart?.width ? 1.25 : 2.5, 
+            display: chart.options?.chart?.width ? 'flex' : 'grid',
+            flexDirection: chart.options?.chart?.width ? 'row' : undefined,
+            flexWrap: chart.options?.chart?.width ? 'wrap' : undefined,
+            gridTemplateColumns: chart.options?.chart?.width ? undefined : 'repeat(2, 1fr)',
+            ml: chart.options?.chart?.width ? 2 : 0,
+          }}
         />
       </Box>
 
@@ -91,18 +102,19 @@ export function BankingExpensesCategories({ title, subheader, chart, sx, ...othe
       <Box
         sx={{
           display: 'grid',
-          typography: 'h4',
+          typography: chart.options?.chart?.width ? 'h6' : 'h4',
           textAlign: 'center',
           gridTemplateColumns: 'repeat(2, 1fr)',
         }}
       >
-        <Box sx={{ py: 2, borderRight: `dashed 1px ${theme.vars.palette.divider}` }}>
-          <Box sx={{ mb: 1, typography: 'body2', color: 'text.secondary' }}>Categories</Box>9
+        <Box sx={{ py: chart.options?.chart?.width ? 1 : 2, borderRight: `dashed 1px ${theme.vars.palette.divider}` }}>
+          <Box sx={{ mb: chart.options?.chart?.width ? 0.5 : 1, typography: chart.options?.chart?.width ? 'caption' : 'body2', color: 'text.secondary' }}>Categories</Box>
+          {chart.series.length}
         </Box>
 
-        <Box sx={{ py: 2 }}>
-          <Box sx={{ mb: 1, typography: 'body2', color: 'text.secondary' }}>Categories</Box>
-          $18,765
+        <Box sx={{ py: chart.options?.chart?.width ? 1 : 2 }}>
+          <Box sx={{ mb: chart.options?.chart?.width ? 0.5 : 1, typography: chart.options?.chart?.width ? 'caption' : 'body2', color: 'text.secondary' }}>Total</Box>
+          {fCurrency(chart.series.reduce((sum, item) => sum + item.value, 0))}
         </Box>
       </Box>
     </Card>

@@ -96,6 +96,8 @@ export const paths = {
       root: `${ROOTS.DASHBOARD}/company`,
       details: (id: string) => `${ROOTS.DASHBOARD}/company/${id}`,
     },
+    companyProfile: `${ROOTS.DASHBOARD}/company-profile`,
+    paymentInvoice: `${ROOTS.DASHBOARD}/payment-invoice`,
     pbcSettings: {
       root: `${ROOTS.DASHBOARD}/pbc-settings`,
       requestTemplates: {

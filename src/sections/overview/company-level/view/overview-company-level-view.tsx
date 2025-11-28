@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useState, useCallback } from 'react';
+import { useSearchParams } from 'src/routes/hooks';
 
 import { varAlpha } from 'minimal-shared/utils';
 import { useBoolean } from 'minimal-shared/hooks';
@@ -15,6 +16,8 @@ import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import CardHeader from '@mui/material/CardHeader';
+import Avatar from '@mui/material/Avatar';
+import ListItemText from '@mui/material/ListItemText';
 import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import FormControl from '@mui/material/FormControl';
@@ -30,7 +33,10 @@ import Switch from '@mui/material/Switch';
 import Chip from '@mui/material/Chip';
 import Tooltip from '@mui/material/Tooltip';
 import Drawer from '@mui/material/Drawer';
+import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
+import DialogContent from '@mui/material/DialogContent';
+import DialogActions from '@mui/material/DialogActions';
 import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Link from '@mui/material/Link';
@@ -38,13 +44,23 @@ import InputLabel from '@mui/material/InputLabel';
 
 import { DashboardContent } from 'src/layouts/dashboard';
 import { Iconify } from 'src/components/iconify';
+import { CustomBreadcrumbs } from 'src/components/custom-breadcrumbs';
 import { useRouter } from 'src/routes/hooks';
 import { paths } from 'src/routes/paths';
 import { fNumber, fCurrency } from 'src/utils/format-number';
+import { fDate } from 'src/utils/format-time';
 import { Chart, useChart } from 'src/components/chart';
 import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
+import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import dayjs, { type Dayjs } from 'dayjs';
+import LinearProgress, { linearProgressClasses } from '@mui/material/LinearProgress';
 import { Scrollbar } from 'src/components/scrollbar';
+import { SvgColor } from 'src/components/svg-color';
+import { CONFIG } from 'src/global-config';
 import type { TableHeadCellProps } from 'src/components/table';
 import {
   TableHeadCustom,
@@ -61,21 +77,128 @@ export function OverviewCompanyLevelView() {
   const params = useParams();
   const router = useRouter();
   const theme = useTheme();
+  const searchParams = useSearchParams();
   const companyId = params?.id as string;
+  
+  // Get selected category from URL search params
+  const selectedCategoryFromUrl = searchParams.get('category') || 'tax';
+  
+  // Use selectedCategory from URL params directly
+  const selectedCategory = selectedCategoryFromUrl;
 
-  const collapseInfoBar = useBoolean(true);
-  const collapseOverdue = useBoolean(true);
   const settingsDrawer = useBoolean(false);
   const messageDrawer = useBoolean(false);
   const [selectedMessageItem, setSelectedMessageItem] = useState<{ id: string; title: string } | null>(null);
-  const [selectedYear, setSelectedYear] = useState('2026');
-  const [selectedMonth, setSelectedMonth] = useState('December');
-  const [customNotes, setCustomNotes] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('tax');
+  const notesDrawer = useBoolean(false);
+  
+  // Notes data structure
+  type INote = {
+    id: string;
+    content: string;
+    addedBy: string;
+    addedDate: string;
+  };
+  
+  const [notes, setNotes] = useState<INote[]>([
+    {
+      id: '1',
+      content: 'Client prefers all PBC reminders on Monday mornings.',
+      addedBy: 'Ali',
+      addedDate: '2025-11-12',
+    },
+    {
+      id: '2',
+      content: 'Invoice address to Mac Donald Holdings Bhd, not this entity.',
+      addedBy: 'Mei',
+      addedDate: '2025-10-02',
+    },
+    {
+      id: '3',
+      content: 'Annual audit deadline is typically end of March. Start preparation early.',
+      addedBy: 'John',
+      addedDate: '2025-08-15',
+    },
+    {
+      id: '4',
+      content: 'Tax filing preferences: Electronic submission preferred. Contact person: Sarah.',
+      addedBy: 'David',
+      addedDate: '2025-07-20',
+    },
+    {
+      id: '5',
+      content: 'Company changed registered address in Q2 2024. Update all records.',
+      addedBy: 'Lisa',
+      addedDate: '2024-06-10',
+    },
+    {
+      id: '6',
+      content: 'Secretarial documents should be sent to new company secretary: ABC Corporate Services.',
+      addedBy: 'Mike',
+      addedDate: '2024-05-22',
+    },
+    {
+      id: '7',
+      content: 'Client requested quarterly financial reports instead of monthly.',
+      addedBy: 'Emma',
+      addedDate: '2024-03-18',
+    },
+    {
+      id: '8',
+      content: 'Important: Company merger completed in December 2023. Review all contracts.',
+      addedBy: 'Robert',
+      addedDate: '2023-12-05',
+    },
+    {
+      id: '9',
+      content: 'Year-end closing procedures updated. Follow new checklist from 2023 onwards.',
+      addedBy: 'Anna',
+      addedDate: '2023-11-28',
+    },
+    {
+      id: '10',
+      content: 'Initial onboarding note: Client prefers email communication over phone calls.',
+      addedBy: 'Tom',
+      addedDate: '2023-09-15',
+    },
+  ]);
+  
+  const [newNoteContent, setNewNoteContent] = useState('');
+  
+  // Handlers for notes
+  const handleAddNote = useCallback(() => {
+    if (newNoteContent.trim()) {
+      const newNote: INote = {
+        id: Date.now().toString(),
+        content: newNoteContent.trim(),
+        addedBy: 'Current User', // In real app, get from auth context
+        addedDate: new Date().toISOString().split('T')[0],
+      };
+      setNotes((prev) => [...prev, newNote]);
+      setNewNoteContent('');
+    }
+  }, [newNoteContent]);
+  
+  const handleDeleteNote = useCallback((id: string) => {
+    setNotes((prev) => prev.filter((note) => note.id !== id));
+  }, []);
+  
+  const handleCancelNote = useCallback(() => {
+    setNewNoteContent('');
+  }, []);
+  
+  // Group notes by year
+  const notesByYear = notes.reduce((acc, note) => {
+    const year = note.addedDate.split('-')[0];
+    if (!acc[year]) {
+      acc[year] = [];
+    }
+    acc[year].push(note);
+    return acc;
+  }, {} as Record<string, INote[]>);
+  
+  // Sort years in descending order
+  const sortedYears = Object.keys(notesByYear).sort((a, b) => Number(b) - Number(a));
   const [requestDirection, setRequestDirection] = useState('provided-by-client');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [statusFilterProvidedToClient, setStatusFilterProvidedToClient] = useState('all');
-  const [statusFilterInternal, setStatusFilterInternal] = useState('all');
   const [settingsTab, setSettingsTab] = useState('company-profile');
 
   // Client user modules state
@@ -131,6 +254,18 @@ export function OverviewCompanyLevelView() {
     attachmentDate: string;
     reviewStatus: 'pending' | 'rejected' | 'approved';
   };
+
+  // Sorting state for Title column
+  const [isTitleSorted, setIsTitleSorted] = useState(false);
+  const [originalOrder, setOriginalOrder] = useState<string[]>([]);
+  
+  // Sorting state for Review column
+  const [isReviewSorted, setIsReviewSorted] = useState(false);
+  const [originalReviewOrder, setOriginalReviewOrder] = useState<string[]>([]);
+
+  // Date picker state
+  const [datePickerOpen, setDatePickerOpen] = useState<{ itemId: string; tableType: string } | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Dayjs | null>(null);
 
   // Mock data for provided by client table
   const [providedByClientData, setProvidedByClientData] = useState<IProvidedByClientItem[]>([
@@ -258,6 +393,52 @@ export function OverviewCompanyLevelView() {
   const clientActions = ['Review', 'Approve', 'Sign', 'Action'];
 
   // Handler functions
+  // Handle Title sorting
+  const handleTitleSort = useCallback(() => {
+    if (!isTitleSorted) {
+      // Store original order before sorting
+      setProvidedByClientData((prev) => {
+        setOriginalOrder(prev.map((item) => item.id));
+        // Sort alphabetically A-Z
+        return [...prev].sort((a, b) => a.title.localeCompare(b.title));
+      });
+      setIsTitleSorted(true);
+    } else {
+      // Restore original order
+      setProvidedByClientData((prev) => {
+        const originalMap = new Map(prev.map((item) => [item.id, item]));
+        return originalOrder.map((id) => originalMap.get(id)).filter(Boolean) as IProvidedByClientItem[];
+      });
+      setIsTitleSorted(false);
+    }
+  }, [isTitleSorted, originalOrder]);
+
+  // Handle Review sorting (pending, rejected, approved)
+  const handleReviewSort = useCallback(() => {
+    const statusOrder = { pending: 0, rejected: 1, approved: 2 };
+    
+    if (!isReviewSorted) {
+      // Store original order before sorting
+      setProvidedByClientData((prev) => {
+        setOriginalReviewOrder(prev.map((item) => item.id));
+        // Sort by review status: pending, rejected, approved
+        return [...prev].sort((a, b) => {
+          const orderA = statusOrder[a.reviewStatus];
+          const orderB = statusOrder[b.reviewStatus];
+          return orderA - orderB;
+        });
+      });
+      setIsReviewSorted(true);
+    } else {
+      // Restore original order
+      setProvidedByClientData((prev) => {
+        const originalMap = new Map(prev.map((item) => [item.id, item]));
+        return originalReviewOrder.map((id) => originalMap.get(id)).filter(Boolean) as IProvidedByClientItem[];
+      });
+      setIsReviewSorted(false);
+    }
+  }, [isReviewSorted, originalReviewOrder]);
+
   const handleToggleActive = useCallback((id: string) => {
     setProvidedByClientData((prev) =>
       prev.map((item) => (item.id === id ? { ...item, isActive: !item.isActive } : item))
@@ -485,96 +666,82 @@ export function OverviewCompanyLevelView() {
   const companyData = {
     name: 'Sunway Construction Group Berhad',
     registrationNo: '437658683',
-    address: 'melaka',
+    address: 'dfggb, Jalan hgvudm, efg b, 56780, Selangor, United Kingdom, Madagascar',
+    email: 'Sunway@admin.com',
     industry: 'Business Services',
     contactPerson: 'Donald Trumph',
     mobile: '+44 1234 56789',
   };
 
-  // Mock task data - in real app, this would come from API
-  const taskData = [
-    { category: 'Tax', completed: 1, total: 8 },
-    { category: 'Audit', completed: 0, total: 1 },
-    { category: 'Account', completed: 0, total: 0 },
-    { category: 'Secretary', completed: 0, total: 0 },
-  ];
-
-  // Mock overdue data - in real app, this would come from API
-  const overdueData = {
-    totalFiles: 5,
-    totalPayments: 12500,
+  // Mock usage data - in real app, this would come from API
+  const usageData = {
+    storage: {
+      used: 80, // MB
+      max: 200, // MB
+    },
+    esign: {
+      used: 2,
+      max: 3,
+    },
+    fpx: {
+      used: 1,
+      max: 3,
+    },
   };
 
-  // Mock storage data - in real app, this would come from API
-  const storageData = {
-    used: 8.74, // MB
-    total: 200, // MB
-  };
-
-  const storagePercent = (storageData.used / storageData.total) * 100;
-  const storageUsedPercent = Math.round(storagePercent);
-
-  // Chart configuration for storage usage (similar to booking available)
-  const chartColors = [theme.palette.primary.main, theme.palette.grey[300]];
-  
-  const chartOptions = useChart({
-    chart: { sparkline: { enabled: true } },
-    stroke: { width: 0 },
-    fill: {
-      type: 'gradient',
-      gradient: {
-        colorStops: [
-          { offset: 0, color: chartColors[0], opacity: 1 },
-          { offset: 100, color: chartColors[0], opacity: 1 },
-        ],
-      },
-    },
-    plotOptions: {
-      radialBar: {
-        hollow: { 
-          margin: -20,
-          size: '100%',//handle grreen circle indicator size
-        },
-        track: {
-          margin: -20,
-          background: varAlpha(theme.vars.palette.grey['500Channel'], 0.08),
-        },
-        dataLabels: {
-          name: { 
-            offsetY: -12,
-            show: false,
-          },
-          value: { 
-            offsetY: 0,
-            fontSize: '16px',
-            fontWeight: 'bold',
-            formatter: () => `${storageUsedPercent}%`,
-          },
-        },
-      },
-    },
-  });
+  const storagePercent = (usageData.storage.used / usageData.storage.max) * 100;
+  const esignPercent = (usageData.esign.used / usageData.esign.max) * 100;
+  const fpxPercent = (usageData.fpx.used / usageData.fpx.max) * 100;
 
   const handleBack = () => {
     router.push(paths.dashboard.dashboard);
   };
 
-  const months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
+  // Date picker handlers
+  const handleOpenDatePicker = useCallback((itemId: string, tableType: string, currentDate: string) => {
+    setDatePickerOpen({ itemId, tableType });
+    // Parse the current date string to dayjs
+    const parsedDate = dayjs(currentDate, 'DD MMM YYYY');
+    setSelectedDate(parsedDate.isValid() ? parsedDate : dayjs());
+  }, []);
 
-  const years = ['2024', '2025', '2026', '2027'];
+  const handleCloseDatePicker = useCallback(() => {
+    setDatePickerOpen(null);
+    setSelectedDate(null);
+  }, []);
+
+  const handleDateChange = useCallback((newDate: Dayjs | null) => {
+    setSelectedDate(newDate);
+  }, []);
+
+  const handleConfirmDate = useCallback(() => {
+    if (datePickerOpen && selectedDate) {
+      const formattedDate = selectedDate.format('DD MMM YYYY');
+      
+      if (datePickerOpen.tableType === 'provided-by-client') {
+        setProvidedByClientData((prev) =>
+          prev.map((item) =>
+            item.id === datePickerOpen.itemId ? { ...item, dueDate: formattedDate } : item
+          )
+        );
+      } else if (datePickerOpen.tableType === 'provided-to-client') {
+        setProvidedToClientData((prev) =>
+          prev.map((item) =>
+            item.id === datePickerOpen.itemId ? { ...item, dueDate: formattedDate } : item
+          )
+        );
+      } else if (datePickerOpen.tableType === 'internal') {
+        setInternalData((prev) =>
+          prev.map((item) =>
+            item.id === datePickerOpen.itemId ? { ...item, dueDate: formattedDate } : item
+          )
+        );
+      }
+      
+      handleCloseDatePicker();
+    }
+  }, [datePickerOpen, selectedDate]);
+
 
   return (
     <DashboardContent
@@ -586,7 +753,7 @@ export function OverviewCompanyLevelView() {
         }),
       ]}
     >
-      <Box sx={{ display: 'flex', flex: '1 1 auto', flexDirection: { xs: 'column', lg: 'row' } }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto' }}>
         {/* Main Content Area */}
         <Box
           sx={[
@@ -594,183 +761,320 @@ export function OverviewCompanyLevelView() {
               gap: 3,
               display: 'flex',
               minWidth: { lg: 0 },
-              py: { lg: 3, xl: 5 },
+              pb: { lg: 3, xl: 5 },
               flexDirection: 'column',
               flex: { lg: '1 1 auto' },
               px: { xs: 2, sm: 3, xl: 5 },
-              borderRight: {
-                lg: `solid 1px ${varAlpha(theme.vars.palette.grey['500Channel'], 0.12)}`,
-              },
             }),
           ]}
         >
-          <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 1, mt: -1 }}>
-            <Button
-              variant="outlined"
-              startIcon={<Iconify icon="eva:arrow-ios-back-fill" />}
-              onClick={handleBack}
-            >
-              Back
-            </Button>
-            <Typography variant="h4">Company Level</Typography>
-          </Stack>
 
           {/* Company Info Cards - Three cards side by side */}
           <Grid container spacing={3}>
             {/* Company Info Card */}
             <Grid size={{ xs: 12, md: 6 }}>
-              <Card sx={{ height: '238px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                <CardHeader
-                  title={
-                    <Typography variant="subtitle1" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
+              <Card sx={{ height: '190px', display: 'flex', flexDirection: 'column', overflow: 'hidden', p: 0 }}>
+                {/* Header Section with Abstract Background - Profile Cover Style */}
+                <Box
+                  sx={[
+                    (theme) => ({
+                      position: 'relative',
+                      ...theme.mixins.bgGradient({
+                        images: [
+                          `linear-gradient(0deg, ${varAlpha(theme.vars.palette.primary.darkerChannel, 0.8)}, ${varAlpha(theme.vars.palette.primary.darkerChannel, 0.8)})`,
+                          `url(${CONFIG.assetsDir}/assets/images/mock/cover/cover-3.webp)`,
+                        ],
+                      }),
+                      p: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 2,
+                      minHeight: 50,
+                      overflow: 'hidden',
+                      color: 'common.white',
+                    }),
+                  ]}
+                >
+                  {/* Avatar with First Letter */}
+                  <Avatar
+                    sx={{
+                      width: 56,
+                      height: 56,
+                      border: 'solid 2px',
+                      borderColor: 'common.white',
+                      bgcolor: 'warning.main',
+                      flexShrink: 0,
+                      zIndex: 1,
+                      fontSize: '1.5rem',
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    {companyData.name.charAt(0).toUpperCase()}
+                  </Avatar>
+
+                  {/* Company Name and ID */}
+                  <Box sx={{ flex: 1, zIndex: 1, minWidth: 0 }}>
+                    <Typography
+                      variant="h6"
+                      sx={{
+                        color: 'common.white',
+                        fontWeight: 'bold',
+                        fontSize: '1rem',
+                        lineHeight: 1.2,
+                        mb: 0.5,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
                       {companyData.name}
                     </Typography>
-                  }
-                  action={
-                    <IconButton size="small" onClick={settingsDrawer.onTrue}>
-                      <Iconify icon="solar:settings-bold" width={18} sx={{ color: 'warning.main' }} />
-                    </IconButton>
-                  }
-                  sx={{ pb: 0.5, pt: 1.5, px: 2, flexShrink: 0 }}
-                />
-                <Box sx={{ px: 2, pb: 1.5, pt: 0.5, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
-                  <Grid container spacing={1.5}>
-                    {/* Left Column */}
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <Stack spacing={0.75}>
-                        <Box>
-                          <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-                            REGISTRATION NO.
-                          </Typography>
-                          <Typography variant="body2" sx={{ mt: 0.25, fontSize: '0.75rem' }}>
-                            {companyData.registrationNo}
-                          </Typography>
-                        </Box>
-                        <Box>
-                          <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-                            ADDRESS
-                          </Typography>
-                          <Typography variant="body2" sx={{ mt: 0.25, fontSize: '0.75rem' }}>
-                            {companyData.address}
-                          </Typography>
-                        </Box>
-                        <Box>
-                          <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-                            INDUSTRY
-                          </Typography>
-                          <Typography variant="body2" sx={{ mt: 0.25, fontSize: '0.75rem' }}>
-                            {companyData.industry}
-                          </Typography>
-                        </Box>
-                      </Stack>
-                    </Grid>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'common.white',
+                        fontSize: '0.75rem',
+                        opacity: 0.9,
+                      }}
+                    >
+                      {companyData.registrationNo}
+                    </Typography>
+                  </Box>
 
-                    {/* Right Column - Grey Box */}
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <Box
-                        sx={{
-                          p: 1.5,
-                          borderRadius: 1,
-                          bgcolor: 'grey.100',
-                          height: 'fit-content',
-                        }}
-                      >
-                        <Stack spacing={0.75}>
-                          <Box>
-                            <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-                              CONTACT PERSON
-                            </Typography>
-                            <Typography variant="body2" sx={{ mt: 0.25, fontWeight: 'bold', fontSize: '0.75rem' }}>
-                              {companyData.contactPerson}
-                            </Typography>
-                          </Box>
-                          <Box>
-                            <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-                              MOBILE
-                            </Typography>
-                            <Typography variant="body2" sx={{ mt: 0.25, fontSize: '0.75rem' }}>
-                              {companyData.mobile}
-                            </Typography>
-                          </Box>
-                        </Stack>
-                      </Box>
-                    </Grid>
-                  </Grid>
+                  {/* Settings Icon */}
+                  <IconButton
+                    size="small"
+                    onClick={settingsDrawer.onTrue}
+                    sx={{
+                      color: 'warning.main',
+                      bgcolor: 'rgba(255, 255, 255, 0.1)',
+                      '&:hover': {
+                        bgcolor: 'rgba(255, 255, 255, 0.2)',
+                      },
+                      zIndex: 1,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Iconify icon="solar:settings-bold" width={18} />
+                  </IconButton>
+                </Box>
+
+                {/* Body Section - White Background */}
+                <Box
+                  sx={{
+                    flex: 1,
+                    p: 2,
+                    bgcolor: 'background.paper',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 1,
+                    overflow: 'hidden',
+                  }}
+                >
+                  {/* Address */}
+                  <Stack direction="row" alignItems="flex-start" spacing={1}>
+                    <Iconify icon="custom:location-fill" width={16} sx={{ color: 'text.secondary', mt: 0.25, flexShrink: 0 }} />
+                    <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.75rem', lineHeight: 1.4 }}>
+                      {companyData.address}
+                    </Typography>
+                  </Stack>
+
+                  {/* Email */}
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <Iconify icon="solar:letter-bold" width={16} sx={{ color: 'text.secondary', flexShrink: 0 }} />
+                    <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
+                      {companyData.email}
+                    </Typography>
+                  </Stack>
+
+                  {/* Contact Person */}
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <Iconify icon="solar:user-id-bold" width={16} sx={{ color: 'text.secondary', flexShrink: 0 }} />
+                    <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.75rem' }}>
+                      {companyData.contactPerson}
+                    </Typography>
+                  </Stack>
+
+                  {/* Mobile Number */}
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <Iconify icon="solar:phone-bold" width={16} sx={{ color: 'text.secondary', flexShrink: 0 }} />
+                    <Link
+                      href={`tel:${companyData.mobile}`}
+                      sx={{
+                        color: 'success.main',
+                        textDecoration: 'underline',
+                        fontSize: '0.75rem',
+                        '&:hover': {
+                          color: 'success.dark',
+                        },
+                      }}
+                    >
+                      {companyData.mobile}
+                    </Link>
+                  </Stack>
                 </Box>
               </Card>
             </Grid>
 
             {/* Custom Notes Card */}
             <Grid size={{ xs: 12, md: 3 }}>
-              <Card sx={{ height: '238px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <Card sx={{ height: '190px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                 <CardHeader
                   title={
                     <Typography variant="subtitle1" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
                       Custom Notes
                     </Typography>
                   }
-                  sx={{ pb: 0.5, pt: 1.5, px: 2, flexShrink: 0 }}
-                />
-                <Box sx={{ px: 2, pb: 1.5, pt: 0.5, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-                  <TextField
-                    fullWidth
-                    multiline
-                    rows={4}
-                    value={customNotes}
-                    onChange={(e) => setCustomNotes(e.target.value)}
-                    placeholder="Add your custom notes here..."
-                    sx={{
-                      flex: 1,
-                      '& .MuiOutlinedInput-root': {
-                        fontSize: '0.65rem',
-                        height: '100%',
-                        alignItems: 'flex-start',
-                        '& textarea': {
-                          py: 0.75,
-                          overflow: 'auto !important',
-                        },
-                      },
-                    }}
-                  />
-                </Box>
-              </Card>
-            </Grid>
-
-            {/* Storage Usage Card */}
-            <Grid size={{ xs: 12, md: 3 }}>
-              <Card sx={{ height: '238px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                <CardHeader
-                  title={
-                    <Typography variant="subtitle1" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
-                      Storage Usage
-                    </Typography>
-                  }
                   action={
-                    <IconButton size="small">
-                      <Iconify icon="solar:add-folder-bold" width={18} sx={{ color: 'warning.main' }} />
+                    <IconButton 
+                      size="small" 
+                      onClick={notesDrawer.onTrue}
+                      sx={{
+                        width: 18,
+                        height: 18,
+                        p: 0,
+                        bgcolor: 'grey.900',
+                        color: 'grey.100',
+                        borderRadius: '100%',
+                        boxShadow: 'none',
+                        '&:hover': {
+                          bgcolor: 'grey.900',
+                        },
+                        '& .iconify': {
+                          filter: 'drop-shadow(0 0 2px rgba(255, 255, 255, 0.3))',
+                        },
+                      }}
+                    >
+                      <Iconify 
+                        icon="solar:add-circle-bold" 
+                        width={18} 
+                        sx={{ 
+                          color: 'grey.100',
+                        }} 
+                      />
                     </IconButton>
                   }
                   sx={{ pb: 0.5, pt: 1.5, px: 2, flexShrink: 0 }}
                 />
-                <Box sx={{ px: 2, pb: 1.5, pt: 0.5, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: 0 }}>
-                  {/* Donut Chart */}
-                  <Box sx={{ mb: 0.75 }}>
-                    <Chart
-                      type="radialBar"
-                      series={[storageUsedPercent]}
-                      options={chartOptions}
-                      sx={{ mx: 'auto', width: 110, height: 110 }}
+                <Box sx={{ px: 2, pb: 1.5, pt: 0.5, flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'auto' }}>
+                  {notes.length === 0 ? (
+                    <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.75rem', textAlign: 'center', mt: 2 }}>
+                      No notes yet
+                    </Typography>
+                  ) : (
+                    <Stack spacing={1.5} sx={{ flex: 1 }}>
+                      {notes.map((note) => (
+                        <Box key={note.id}>
+                          <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.75rem', lineHeight: 1.5, mb: 0.5 }}>
+                            {note.content}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
+                            Added by {note.addedBy} - {fDate(note.addedDate)}
+                          </Typography>
+                          {notes.indexOf(note) < notes.length - 1 && (
+                            <Box
+                              sx={{
+                                mt: 1.5,
+                                borderTop: `1px solid ${theme.palette.divider}`,
+                              }}
+                            />
+                          )}
+                        </Box>
+                      ))}
+                    </Stack>
+                  )}
+                </Box>
+              </Card>
+            </Grid>
+
+            {/* Usage Card */}
+            <Grid size={{ xs: 12, md: 3 }}>
+              <Card sx={{ height: '190px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                <CardHeader
+                  title={
+                    <Typography variant="subtitle1" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
+                      Usage
+                    </Typography>
+                  }
+                  sx={{ pb: 0.5, pt: 1.5, px: 2, flexShrink: 0 }}
+                />
+                <Box sx={{ px: 2, pb: 1.5, pt: 0.5, flex: 1, display: 'flex', flexDirection: 'column', gap: 1.5, justifyContent: 'center', minHeight: 0 }}>
+                  {/* Storage Usage */}
+                  <Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                      <Typography variant="caption" sx={{ fontWeight: 'bold', fontSize: '0.7rem', color: 'text.primary' }}>
+                        STORAGE 
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
+                        {usageData.storage.used} / {usageData.storage.max} MB
+                      </Typography>
+                    </Box>
+                    <LinearProgress
+                      variant="determinate"
+                      value={storagePercent}
+                      sx={[
+                        (theme) => ({
+                          height: 6,
+                          borderRadius: 3,
+                          bgcolor: varAlpha(theme.vars.palette.grey['500Channel'], 0.16),
+                          [`& .${linearProgressClasses.bar}`]: {
+                            background: `linear-gradient(90deg, ${theme.vars.palette.warning.light}, ${theme.vars.palette.warning.main})`,
+                          },
+                        }),
+                      ]}
                     />
                   </Box>
 
-                  {/* Storage Info */}
-                  <Box sx={{ textAlign: 'center' }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 'bold', mb: 0.25, fontSize: '0.8rem' }}>
-                      {storageData.used} MB / {storageData.total} MB
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.7rem' }}>
-                      Plenty of space remaining
-                    </Typography>
+                  {/* E-sign */}
+                  <Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                      <Typography variant="caption" sx={{ fontWeight: 'bold', fontSize: '0.7rem', color: 'text.primary' }}>
+                        E-SIGN
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
+                        {usageData.esign.used} / {usageData.esign.max}
+                      </Typography>
+                    </Box>
+                    <LinearProgress
+                      variant="determinate"
+                      value={esignPercent}
+                      sx={[
+                        (theme) => ({
+                          height: 6,
+                          borderRadius: 3,
+                          bgcolor: varAlpha(theme.vars.palette.grey['500Channel'], 0.16),
+                          [`& .${linearProgressClasses.bar}`]: {
+                            background: `linear-gradient(90deg, ${theme.vars.palette.info.light}, ${theme.vars.palette.info.main})`,
+                          },
+                        }),
+                      ]}
+                    />
+                  </Box>
+
+                  {/* FPX */}
+                  <Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                      <Typography variant="caption" sx={{ fontWeight: 'bold', fontSize: '0.7rem', color: 'text.primary' }}>
+                        FPX
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 'bold', fontSize: '0.875rem' }}>
+                        {usageData.fpx.used} / {usageData.fpx.max}
+                      </Typography>
+                    </Box>
+                    <LinearProgress
+                      variant="determinate"
+                      value={fpxPercent}
+                      sx={[
+                        (theme) => ({
+                          height: 6,
+                          borderRadius: 3,
+                          bgcolor: varAlpha(theme.vars.palette.grey['500Channel'], 0.16),
+                          [`& .${linearProgressClasses.bar}`]: {
+                            background: `linear-gradient(90deg, ${theme.vars.palette.error.light}, ${theme.vars.palette.error.main})`,
+                          },
+                        }),
+                      ]}
+                    />
                   </Box>
                 </Box>
               </Card>
@@ -778,177 +1082,153 @@ export function OverviewCompanyLevelView() {
           </Grid>
 
           {/* Table Section */}
-          <Box sx={{ mt: 1 }}>
+          <Box sx={{ mt: 0.5 }}>
             <Card>
-              {/* Category Tabs */}
-              <Tabs
-                value={selectedCategory}
-                onChange={(event, newValue) => setSelectedCategory(newValue)}
-                sx={{
-                  px: { md: 2.5 },
-                  boxShadow: `inset 0 -2px 0 0 ${varAlpha(theme.vars.palette.grey['500Channel'], 0.08)}`,
-                }}
-              >
-                <Tab value="tax" label="Tax" />
-                <Tab value="audit" label="Audit" />
-                <Tab value="account" label="Account" />
-                <Tab value="secretary" label="Secretary" />
-                <Tab value="payments" label="Payments" />
-              </Tabs>
 
-              {/* Request Direction and Status Filter Dropdowns */}
-              <Box sx={{ px: 2.5, pt: 2, pb: 1, display: 'flex', gap: 2, alignItems: 'center', justifyContent: 'space-between' }}>
-                <Box sx={{ display: 'flex', gap: 2 }}>
-                  <FormControl size="small" sx={{ minWidth: 200 }}>
-                    <Select
+              {/* Request Direction Tabs and Add Engagement Button */}
+              <Box sx={{ px: 2.5, pt: 2, pb: 0.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+                  {/* Request Direction Tabs */}
+                  <Box sx={{ flex: 1 }}>
+                    <Tabs
                       value={requestDirection}
-                      onChange={(e) => setRequestDirection(e.target.value)}
-                      displayEmpty
+                      onChange={(e, newValue) => setRequestDirection(newValue)}
                       sx={{
-                        borderRadius: 1,
-                        bgcolor: 'background.paper',
-                        '& .MuiOutlinedInput-notchedOutline': {
-                          borderColor: 'divider',
+                        flex: 1,
+                        boxShadow: `inset 0 -2px 0 0 ${varAlpha(theme.vars.palette.grey['500Channel'], 0.08)}`,
+                        minHeight: 'auto',
+                        '& .MuiTab-root': {
+                          minHeight: 'auto',
+                          py: 1.5,
+                          px: 2,
+                          textTransform: 'none',
+                          fontSize: '0.875rem',
+                          fontWeight: 500,
                         },
                       }}
                     >
-                      <MenuItem value="provided-to-client">Provided to client</MenuItem>
-                      <MenuItem value="provided-by-client">Provided by client</MenuItem>
-                      <MenuItem value="internal">Internal</MenuItem>
-                    </Select>
-                  </FormControl>
+                      <Tab value="provided-to-client" label="Provided to client" />
+                      <Tab value="provided-by-client" label="Provided by client" />
+                      <Tab value="internal" label="Internal" />
+                    </Tabs>
+                  </Box>
 
-                  {requestDirection === 'provided-by-client' && (
-                    <FormControl size="small" sx={{ minWidth: 200 }}>
-                      <Select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        displayEmpty
-                        sx={{
-                          borderRadius: 1,
-                          bgcolor: 'background.paper',
-                          '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: 'divider',
-                          },
-                        }}
-                      >
-                        <MenuItem value="all">All</MenuItem>
-                        <MenuItem value="pending-upload">Pending upload</MenuItem>
-                        <MenuItem value="pending-review">Pending review</MenuItem>
-                        <MenuItem value="approved">Approve</MenuItem>
-                      </Select>
-                    </FormControl>
-                  )}
-
-                  {requestDirection === 'provided-to-client' && (
-                    <FormControl size="small" sx={{ minWidth: 200 }}>
-                      <Select
-                        value={statusFilterProvidedToClient}
-                        onChange={(e) => setStatusFilterProvidedToClient(e.target.value)}
-                        displayEmpty
-                        sx={{
-                          borderRadius: 1,
-                          bgcolor: 'background.paper',
-                          '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: 'divider',
-                          },
-                        }}
-                      >
-                        <MenuItem value="all">All</MenuItem>
-                        <MenuItem value="pending-upload">Pending upload</MenuItem>
-                        <MenuItem value="pending-review">Pending review</MenuItem>
-                        <MenuItem value="approved">Approve</MenuItem>
-                      </Select>
-                    </FormControl>
-                  )}
-
-                  {requestDirection === 'internal' && (
-                    <FormControl size="small" sx={{ minWidth: 200 }}>
-                      <Select
-                        value={statusFilterInternal}
-                        onChange={(e) => setStatusFilterInternal(e.target.value)}
-                        displayEmpty
-                        sx={{
-                          borderRadius: 1,
-                          bgcolor: 'background.paper',
-                          '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: 'divider',
-                          },
-                        }}
-                      >
-                        <MenuItem value="all">All</MenuItem>
-                        <MenuItem value="pending-upload">Pending upload</MenuItem>
-                        <MenuItem value="pending-review">Pending review</MenuItem>
-                        <MenuItem value="approved">Approve</MenuItem>
-                      </Select>
-                    </FormControl>
-                  )}
+                  {/* Add Engagement Button */}
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<Iconify icon="solar:add-circle-bold" width={16} />}
+                    onClick={handleAddEngagement}
+                    sx={{
+                      textTransform: 'none',
+                      fontSize: '0.75rem',
+                      borderColor: 'divider',
+                      color: 'text.primary',
+                      bgcolor: 'background.paper',
+                      ml: 2,
+                      '&:hover': {
+                        borderColor: 'divider',
+                        bgcolor: 'action.hover',
+                      },
+                    }}
+                  >
+                    Add Engagement
+                  </Button>
                 </Box>
-
-                <Button
-                  variant="outlined"
-                  size="small"
-                  startIcon={<Iconify icon="solar:add-circle-bold" width={16} />}
-                  onClick={handleAddEngagement}
-                  sx={{
-                    textTransform: 'none',
-                    fontSize: '0.75rem',
-                    borderColor: 'divider',
-                    color: 'text.primary',
-                    bgcolor: 'background.paper',
-                    '&:hover': {
-                      borderColor: 'primary.main',
-                      bgcolor: 'action.hover',
-                    },
-                  }}
-                >
-                  Add Engagement
-                </Button>
               </Box>
 
               {/* Table */}
-              <Box sx={{ overflow: 'hidden', width: '100%' }}>
+              <Box sx={{ overflow: 'hidden', width: '100%', mt: -1 }}>
                 {requestDirection === 'provided-by-client' ? (
-                  <Table size="small">
+                  <>
+                  <Table size="small" sx={{ tableLayout: 'fixed' }}>
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Title
+                        <TableCell 
+                          sx={{ 
+                            fontWeight: 'bold', 
+                            bgcolor: 'background.neutral',
+                            cursor: 'pointer',
+                            userSelect: 'none',
+                            width: '30%',
+                          }}
+                          onClick={handleTitleSort}
+                        >
+                          <Stack direction="row" alignItems="center" spacing={0.5}>
+                            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                              TITLE
+                            </Typography>
+                            <Stack direction="column" spacing={0} sx={{ ml: 0.5 }}>
+                              <Iconify 
+                                icon="eva:arrow-upward-fill" 
+                                width={12} 
+                                sx={{ 
+                                  color: isTitleSorted ? 'primary.main' : 'text.disabled',
+                                  lineHeight: 0.5,
+                                }} 
+                              />
+                              <Iconify 
+                                icon="eva:arrow-downward-fill" 
+                                width={12} 
+                                sx={{ 
+                                  color: isTitleSorted ? 'primary.main' : 'text.disabled',
+                                  lineHeight: 0.5,
+                                  mt: -0.5,
+                                }} 
+                              />
+                            </Stack>
+                          </Stack>
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral', width: '10%' }}>
+                          ASSIGNEE
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral', width: '14%' }}>
+                          REMINDER & DUE
                         </TableCell>
                         <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Assignee
+                          ATTACHMENT
+                        </TableCell>
+                        <TableCell 
+                          sx={{ 
+                            fontWeight: 'bold', 
+                            bgcolor: 'background.neutral',
+                            cursor: 'pointer',
+                            userSelect: 'none',
+                          }}
+                          onClick={handleReviewSort}
+                        >
+                          <Stack direction="row" alignItems="center" spacing={0.5}>
+                            <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                              REVIEW
+                            </Typography>
+                            <Stack direction="column" spacing={0} sx={{ ml: 0.5 }}>
+                              <Iconify 
+                                icon="eva:arrow-upward-fill" 
+                                width={12} 
+                                sx={{ 
+                                  color: isReviewSorted ? 'primary.main' : 'text.disabled',
+                                  lineHeight: 0.5,
+                                }} 
+                              />
+                              <Iconify 
+                                icon="eva:arrow-downward-fill" 
+                                width={12} 
+                                sx={{ 
+                                  color: isReviewSorted ? 'primary.main' : 'text.disabled',
+                                  lineHeight: 0.5,
+                                  mt: -0.5,
+                                }} 
+                              />
+                            </Stack>
+                          </Stack>
                         </TableCell>
                         <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Reminder & Due
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Attachment
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Review
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Actions
+                          ACTIONS
                         </TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {(() => {
-                        const filteredData = providedByClientData.filter((item) => {
-                          if (statusFilter === 'all') return true;
-                          if (statusFilter === 'pending-upload') {
-                            return item.reviewStatus === 'pending' && item.attachmentStatus === 'upload';
-                          }
-                          if (statusFilter === 'pending-review') {
-                            return item.reviewStatus === 'pending' && item.attachmentStatus === 'file';
-                          }
-                          if (statusFilter === 'approved') {
-                            return item.reviewStatus === 'approved';
-                          }
-                          return true;
-                        });
-
-                        return filteredData.map((item, index) => (
+                      {providedByClientData.map((item, index) => (
                         <TableRow
                           key={item.id}
                           hover
@@ -969,7 +1249,7 @@ export function OverviewCompanyLevelView() {
                           }}
                         >
                           {/* Title Column */}
-                          <TableCell>
+                          <TableCell sx={{ width: '30%' }}>
                             <Stack direction="row" alignItems="center" spacing={1}>
                               <Box
                                 sx={{
@@ -1049,7 +1329,7 @@ export function OverviewCompanyLevelView() {
                           </TableCell>
 
                           {/* Assignee Column */}
-                          <TableCell>
+                          <TableCell sx={{ width: '10%' }}>
                             <Select
                               size="small"
                               value={item.assignee}
@@ -1070,7 +1350,7 @@ export function OverviewCompanyLevelView() {
                           </TableCell>
 
                           {/* Reminder & Due Column */}
-                          <TableCell>
+                          <TableCell sx={{ width: '14%' }}>
                             {item.id.startsWith('new-') ? (
                               <Stack spacing={0.5}>
                                 <Select
@@ -1102,14 +1382,73 @@ export function OverviewCompanyLevelView() {
                               </Stack>
                             ) : (
                               <Stack spacing={0.25}>
-                                <Chip
-                                  label={item.reminderFrequency}
+                                <Select
                                   size="small"
-                                  color="primary"
-                                  sx={{ width: 'fit-content', fontSize: '0.7rem', height: 20 }}
-                                />
+                                  value={item.reminderFrequency}
+                                  onChange={(e) => {
+                                    setProvidedByClientData((prev) =>
+                                      prev.map((i) => (i.id === item.id ? { ...i, reminderFrequency: e.target.value } : i))
+                                    );
+                                  }}
+                                  disabled={!item.isActive}
+                                  renderValue={(value) => {
+                                    return (
+                                      <Chip
+                                        label={
+                                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                            <span>{value}</span>
+                                            <Iconify 
+                                              icon="eva:arrow-ios-downward-fill" 
+                                              width={14} 
+                                              sx={{ color: 'primary.main' }}
+                                            />
+                                          </Box>
+                                        }
+                                        size="small"
+                                        color="primary"
+                                        sx={{ 
+                                          fontSize: '0.7rem', 
+                                          height: 20,
+                                          border: 'none',
+                                          '& .MuiChip-label': { px: 1, display: 'flex', alignItems: 'center' },
+                                        }}
+                                      />
+                                    );
+                                  }}
+                                  sx={{ 
+                                    fontSize: '0.7rem', 
+                                    minHeight: 28,
+                                    '& .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '&:hover .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '&.Mui-disabled .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '& .MuiSelect-icon': {
+                                      display: 'none',
+                                    },
+                                  }}
+                                >
+                                  <MenuItem value="Every 3 days">Every 3 days</MenuItem>
+                                  <MenuItem value="Every 7 days">Every 7 days</MenuItem>
+                                  <MenuItem value="Every 14 days">Every 14 days</MenuItem>
+                                  <MenuItem value="Custom">Custom</MenuItem>
+                                </Select>
                                 <Stack direction="row" alignItems="center" spacing={0.5}>
-                                  <Iconify icon="solar:calendar-date-bold" width={12} sx={{ color: 'text.secondary' }} />
+                                  <IconButton
+                                    size="small"
+                                    onClick={() => handleOpenDatePicker(item.id, 'provided-by-client', item.dueDate)}
+                                    disabled={!item.isActive}
+                                    sx={{ p: 0.5 }}
+                                  >
+                                    <Iconify icon="solar:calendar-date-bold" width={16} sx={{ color: 'text.secondary' }} />
+                                  </IconButton>
                                   <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
                                     Due: {item.dueDate}
                                   </Typography>
@@ -1149,24 +1488,68 @@ export function OverviewCompanyLevelView() {
                               </Stack>
                             ) : (
                               <Stack spacing={0.25}>
-                                {item.attachmentStatus === 'upload' ? (
+                                {item.reviewStatus === 'rejected' ? (
+                                  <>
+                                    {/* File button above */}
+                                    <Box sx={{ position: 'relative', width: '100%' }}>
+                                      <Box
+                                        sx={{
+                                          position: 'absolute',
+                                          left: 8,
+                                          top: '50%',
+                                          transform: 'translateY(-50%)',
+                                          width: 8,
+                                          height: 8,
+                                          borderRadius: '50%',
+                                          bgcolor: item.isActive ? 'success.main' : 'text.disabled',
+                                          zIndex: 1,
+                                        }}
+                                      />
+                                      <Button
+                                        size="small"
+                                        variant="contained"
+                                        color="primary"
+                                        disabled={!item.isActive}
+                                        startIcon={<Iconify icon="solar:file-text-bold" width={14} />}
+                                        sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
+                                      >
+                                        File
+                                      </Button>
+                                    </Box>
+                                    {/* Upload button below */}
+                                    <Button
+                                      size="small"
+                                      variant="outlined"
+                                      disabled={!item.isActive}
+                                      startIcon={<Iconify icon="eva:cloud-upload-fill" width={14} />}
+                                      sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
+                                    >
+                                      Upload
+                                    </Button>
+                                  </>
+                                ) : item.attachmentStatus === 'upload' ? (
                                   <Button
                                     size="small"
                                     variant="outlined"
                                     disabled={!item.isActive}
                                     startIcon={<Iconify icon="eva:cloud-upload-fill" width={14} />}
-                                    sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28 }}
+                                    sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
                                   >
                                     Upload
                                   </Button>
                                 ) : (
-                                  <Stack direction="row" alignItems="center" spacing={0.5}>
+                                  <Box sx={{ position: 'relative', width: '100%' }}>
                                     <Box
                                       sx={{
+                                        position: 'absolute',
+                                        left: 8,
+                                        top: '50%',
+                                        transform: 'translateY(-50%)',
                                         width: 8,
                                         height: 8,
                                         borderRadius: '50%',
                                         bgcolor: item.isActive ? 'success.main' : 'text.disabled',
+                                        zIndex: 1,
                                       }}
                                     />
                                     <Button
@@ -1175,14 +1558,11 @@ export function OverviewCompanyLevelView() {
                                       color="primary"
                                       disabled={!item.isActive}
                                       startIcon={<Iconify icon="solar:file-text-bold" width={14} />}
-                                      sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28 }}
+                                      sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
                                     >
                                       File
                                     </Button>
-                                    <IconButton size="small" disabled={!item.isActive} sx={{ p: 0.5 }}>
-                                      <Iconify icon="solar:close-circle-bold" width={16} sx={{ color: 'error.main' }} />
-                                    </IconButton>
-                                  </Stack>
+                                  </Box>
                                 )}
                                 <Typography
                                   variant="caption"
@@ -1200,373 +1580,135 @@ export function OverviewCompanyLevelView() {
 
                           {/* Review Column */}
                           <TableCell>
-                            {item.id.startsWith('new-') ? (
-                              <Select
-                                size="small"
-                                value={item.reviewStatus}
-                                onChange={(e) => {
-                                  setProvidedByClientData((prev) =>
-                                    prev.map((i) => (i.id === item.id ? { ...i, reviewStatus: e.target.value as 'pending' | 'rejected' | 'approved' } : i))
-                                  );
-                                }}
-                                sx={{ fontSize: '0.7rem', minHeight: 28, minWidth: 100 }}
-                              >
-                                <MenuItem value="pending">Pending</MenuItem>
-                                <MenuItem value="rejected">Rejected</MenuItem>
-                                <MenuItem value="approved">Approved</MenuItem>
-                              </Select>
-                            ) : (
-                              <Chip
-                                label={item.reviewStatus.charAt(0).toUpperCase() + item.reviewStatus.slice(1)}
-                                size="small"
-                                color={
-                                  item.reviewStatus === 'approved'
-                                    ? 'success'
-                                    : item.reviewStatus === 'rejected'
-                                      ? 'error'
-                                      : 'warning'
-                                }
-                                sx={{ fontSize: '0.7rem', fontWeight: 500, height: 20 }}
-                              />
-                            )}
-                          </TableCell>
-
-                          {/* Actions Column */}
-                          <TableCell>
-                            <Stack direction="row" spacing={0.5}>
-                              <Tooltip title={item.id.startsWith('new-') ? 'Save' : 'Approve'}>
-                                <IconButton
-                                  size="small"
-                                  disabled={!item.isActive}
-                                  onClick={() => {
-                                    if (item.id.startsWith('new-')) {
-                                      handleSaveEngagement(item.id);
-                                    }
-                                  }}
-                                >
-                                  <Iconify icon="solar:check-circle-bold" width={20} sx={{ color: 'primary.main' }} />
-                                </IconButton>
-                              </Tooltip>
-                              <Tooltip title="Comment">
-                                <IconButton
-                                  size="small"
-                                  disabled={!item.isActive}
-                                  onClick={() => {
-                                    setSelectedMessageItem({ id: item.id, title: item.title });
-                                    messageDrawer.onTrue();
-                                  }}
-                                >
-                                  <Iconify icon="solar:chat-round-dots-bold" width={20} sx={{ color: 'text.secondary' }} />
-                                </IconButton>
-                              </Tooltip>
-                              <Tooltip title="Delete">
-                                <IconButton size="small" disabled={!item.isActive} onClick={() => handleDeleteRow(item.id)}>
-                                  <Iconify icon="solar:trash-bin-trash-bold" width={20} sx={{ color: 'error.main' }} />
-                                </IconButton>
-                              </Tooltip>
-                            </Stack>
-                          </TableCell>
-                        </TableRow>
-                        ));
-                      })()}
-                    </TableBody>
-                  </Table>
-                ) : requestDirection === 'provided-to-client' ? (
-                  <Table size="small" sx={{ tableLayout: 'fixed', width: '100%' }}>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Title
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Assignee
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Reminder & Due
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Client's Action
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Template
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Attachment
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Review
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Actions
-                        </TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {(() => {
-                        const filteredData = providedToClientData.filter((item) => {
-                          if (statusFilterProvidedToClient === 'all') return true;
-                          if (statusFilterProvidedToClient === 'pending-upload') {
-                            return item.reviewStatus === 'pending' && item.attachmentStatus === 'upload';
-                          }
-                          if (statusFilterProvidedToClient === 'pending-review') {
-                            return item.reviewStatus === 'pending' && item.attachmentStatus === 'file';
-                          }
-                          if (statusFilterProvidedToClient === 'approved') {
-                            return item.reviewStatus === 'approved';
-                          }
-                          return true;
-                        });
-
-                        return filteredData.map((item, index) => (
-                        <TableRow
-                          key={item.id}
-                          draggable={item.isActive && !item.id.startsWith('new-')}
-                          onDragStart={() => item.isActive && !item.id.startsWith('new-') && handleDragStart(item.id)}
-                          onDragOver={handleDragOver}
-                          onDrop={(e) => handleDrop(e, item.id)}
-                          onDragEnd={handleDragEnd}
-                          sx={{
-                            bgcolor: item.isActive
-                              ? index % 2 === 0
-                                ? 'background.neutral'
-                                : 'background.paper'
-                              : 'action.disabledBackground',
-                            opacity: item.isActive ? 1 : 0.6,
-                            '&:hover': {
-                              bgcolor: item.isActive ? 'action.hover' : 'action.disabledBackground',
-                            },
-                            cursor: item.isActive && !item.id.startsWith('new-') ? 'move' : 'not-allowed',
-                            ...(!item.isActive && {
-                              '& *': {
-                                color: 'text.disabled !important',
-                              },
-                            }),
-                          }}
-                        >
-                          {/* Title Column */}
-                          <TableCell>
-                            <Stack direction="row" alignItems="center" spacing={1}>
-                              <Box
-                                sx={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  cursor: item.isActive && !item.id.startsWith('new-') ? 'grab' : 'not-allowed',
-                                  '&:active': {
-                                    cursor: item.isActive && !item.id.startsWith('new-') ? 'grabbing' : 'not-allowed',
-                                  },
-                                }}
-                              >
-                                <Iconify
-                                  icon="solar:list-bold"
-                                  width={18}
-                                  sx={{
-                                    color: item.isActive ? 'text.secondary' : 'text.disabled',
-                                    pointerEvents: 'none',
-                                  }}
-                                />
-                              </Box>
-                              <Switch
-                                size="small"
-                                checked={item.isActive}
-                                onChange={() => handleToggleActiveRow(item.id)}
-                                color="primary"
-                                disabled={false}
-                              />
-                              <Box sx={{ flex: 1, minWidth: 0 }}>
-                                <>
-                                  <Typography
-                                    variant="body2"
-                                    sx={{
-                                      fontWeight: 500,
-                                      color: item.isActive ? 'text.primary' : 'text.disabled',
-                                      fontSize: '0.8rem',
-                                      lineHeight: 1.3,
-                                    }}
-                                  >
-                                    {item.title || ''}
-                                  </Typography>
-                                  {item.subtitle && (
-                                    <Typography
-                                      variant="caption"
-                                      sx={{
-                                        color: item.isActive ? 'text.secondary' : 'text.disabled',
-                                        display: 'block',
-                                        fontSize: '0.65rem',
-                                        lineHeight: 1.2,
-                                      }}
-                                    >
-                                      {item.subtitle}
-                                    </Typography>
-                                  )}
-                                </>
-                              </Box>
-                            </Stack>
-                          </TableCell>
-
-                          {/* Assignee Column */}
-                          <TableCell
-                            sx={{
-                              border: '1px solid',
-                              borderColor: 'divider',
-                              py: 0.75,
-                              px: 0.75,
-                            }}
-                          >
                             <Select
                               size="small"
-                              value={item.assignee}
-                              onChange={(e) => handleUpdateProvidedToClientField(item.id, 'assignee', e.target.value)}
-                              displayEmpty
+                              value={item.reviewStatus}
+                              onChange={(e) => {
+                                setProvidedByClientData((prev) =>
+                                  prev.map((i) => (i.id === item.id ? { ...i, reviewStatus: e.target.value as 'pending' | 'rejected' | 'approved' } : i))
+                                );
+                              }}
                               disabled={!item.isActive}
-                              sx={{ width: '100%', '& .MuiSelect-select': { py: 0.5, fontSize: '0.7rem' } }}
+                              renderValue={(value) => {
+                                const statusColors = {
+                                  rejected: { bg: '#ffebee', color: '#c62828' },
+                                  pending: { bg: '#fff3e0', color: '#e65100' },
+                                  approved: { bg: '#e8f5e9', color: '#2e7d32' },
+                                };
+                                const colors = statusColors[value as keyof typeof statusColors] || statusColors.pending;
+                                const label = value === 'rejected' ? 'Rejected' : value === 'approved' ? 'Approved' : 'Pending';
+                                return (
+                                  <Chip
+                                    label={
+                                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                        <span>{label}</span>
+                                        <Iconify 
+                                          icon="eva:arrow-ios-downward-fill" 
+                                          width={14} 
+                                          sx={{ color: colors.color }}
+                                        />
+                                      </Box>
+                                    }
+                                    size="small"
+                                    sx={{
+                                      bgcolor: colors.bg,
+                                      color: colors.color,
+                                      fontSize: '0.7rem',
+                                      fontWeight: 500,
+                                      height: 20,
+                                      border: 'none',
+                                      '& .MuiChip-label': { px: 1, display: 'flex', alignItems: 'center' },
+                                    }}
+                                  />
+                                );
+                              }}
+                              sx={{ 
+                                fontSize: '0.7rem', 
+                                minHeight: 28, 
+                                minWidth: 100,
+                                '& .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '&:hover .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '&.Mui-disabled .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '& .MuiSelect-icon': {
+                                  display: 'none',
+                                },
+                              }}
                             >
-                              <MenuItem value="">
-                                <em>Select assi</em>
+                              <MenuItem
+                                value="pending"
+                                sx={{
+                                  '&.Mui-selected': { bgcolor: '#fff3e0' },
+                                  '&:hover': { bgcolor: '#fff3e0' },
+                                }}
+                              >
+                                <Chip
+                                  label="Pending"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#fff3e0',
+                                    color: '#e65100',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 500,
+                                    height: 20,
+                                    '& .MuiChip-label': { px: 1 },
+                                  }}
+                                />
                               </MenuItem>
-                              {users.map((user) => (
-                                <MenuItem key={user} value={user}>
-                                  {user}
-                                </MenuItem>
-                              ))}
+                              <MenuItem
+                                value="rejected"
+                                sx={{
+                                  '&.Mui-selected': { bgcolor: '#ffebee' },
+                                  '&:hover': { bgcolor: '#ffebee' },
+                                }}
+                              >
+                                <Chip
+                                  label="Reject"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#ffebee',
+                                    color: '#c62828',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 500,
+                                    height: 20,
+                                    '& .MuiChip-label': { px: 1 },
+                                  }}
+                                />
+                              </MenuItem>
+                              <MenuItem
+                                value="approved"
+                                sx={{
+                                  '&.Mui-selected': { bgcolor: '#e8f5e9' },
+                                  '&:hover': { bgcolor: '#e8f5e9' },
+                                }}
+                              >
+                                <Chip
+                                  label="Approve"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#e8f5e9',
+                                    color: '#2e7d32',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 500,
+                                    height: 20,
+                                    '& .MuiChip-label': { px: 1 },
+                                  }}
+                                />
+                              </MenuItem>
                             </Select>
                           </TableCell>
 
-                          {/* Reminder & Due Column */}
-                          <TableCell>
-                            <Stack spacing={0.25}>
-                              <Chip
-                                label={item.reminderFrequency}
-                                size="small"
-                                color="primary"
-                                sx={{ width: 'fit-content', fontSize: '0.7rem', height: 20 }}
-                              />
-                              <Stack direction="row" alignItems="center" spacing={0.5}>
-                                <Iconify icon="solar:calendar-date-bold" width={12} sx={{ color: 'text.secondary' }} />
-                                <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.6rem' }}>
-                                  Due: {item.dueDate}
-                                </Typography>
-                              </Stack>
-                            </Stack>
-                          </TableCell>
-
-                          {/* Client's Action Column */}
-                          <TableCell>
-                            <Chip
-                              label={item.clientAction}
-                              size="small"
-                              sx={{ 
-                                width: '100%',
-                                fontSize: '0.7rem',
-                                bgcolor: 'background.neutral',
-                                color: 'text.primary',
-                                '& .MuiChip-label': { px: 0.5, overflow: 'hidden', textOverflow: 'ellipsis' }
-                              }}
-                            />
-                          </TableCell>
-
-                          {/* Template Column */}
-                          <TableCell
-                            sx={{
-                              border: '1px solid',
-                              borderColor: 'divider',
-                              py: 0.75,
-                              px: 0.75,
-                            }}
-                          >
-                            <Button
-                              size="small"
-                              variant="contained"
-                              color="primary"
-                              disabled={!item.isActive}
-                              sx={{ textTransform: 'none', fontSize: '0.65rem', minHeight: 24, px: 1 }}
-                            >
-                              {item.template}
-                            </Button>
-                          </TableCell>
-
-                          {/* Attachment Column */}
-                          <TableCell>
-                            <Stack spacing={0.25}>
-                              {item.attachmentStatus === 'upload' ? (
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  disabled={!item.isActive}
-                                  startIcon={<Iconify icon="eva:cloud-upload-fill" width={14} />}
-                                  sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28 }}
-                                >
-                                  Upload
-                                </Button>
-                              ) : (
-                                <Stack direction="row" alignItems="center" spacing={0.5}>
-                                  <Box
-                                    sx={{
-                                      width: 8,
-                                      height: 8,
-                                      borderRadius: '50%',
-                                      bgcolor: item.isActive ? 'success.main' : 'text.disabled',
-                                    }}
-                                  />
-                                  <Button
-                                    size="small"
-                                    variant="contained"
-                                    color="primary"
-                                    disabled={!item.isActive}
-                                    startIcon={<Iconify icon="solar:file-text-bold" width={14} />}
-                                    sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28 }}
-                                  >
-                                    File
-                                  </Button>
-                                  <IconButton size="small" disabled={!item.isActive} sx={{ p: 0.5 }}>
-                                    <Iconify icon="solar:close-circle-bold" width={16} sx={{ color: 'error.main' }} />
-                                  </IconButton>
-                                </Stack>
-                              )}
-                              <Typography
-                                variant="caption"
-                                sx={{
-                                  color: item.attachmentStatus === 'upload' && item.reviewStatus === 'rejected' ? 'error.main' : 'text.secondary',
-                                  fontSize: '0.7rem',
-                                }}
-                              >
-                                {item.attachmentStatus === 'upload' ? 'Last requested: ' : 'Uploaded: '}
-                                {item.attachmentDate}
-                              </Typography>
-                            </Stack>
-                          </TableCell>
-
-                          {/* Review Column */}
-                          <TableCell>
-                            <Chip
-                              label={item.reviewStatus.charAt(0).toUpperCase() + item.reviewStatus.slice(1)}
-                              size="small"
-                              color={
-                                item.reviewStatus === 'approved'
-                                  ? 'success'
-                                  : item.reviewStatus === 'rejected'
-                                    ? 'error'
-                                    : 'warning'
-                              }
-                              sx={{ fontSize: '0.7rem', fontWeight: 500, height: 20 }}
-                            />
-                          </TableCell>
-
                           {/* Actions Column */}
                           <TableCell>
                             <Stack direction="row" spacing={0.5}>
-                              <Tooltip title={item.id.startsWith('new-') ? 'Save' : 'Approve'}>
-                                <IconButton
-                                  size="small"
-                                  disabled={!item.isActive}
-                                  onClick={() => {
-                                    if (item.id.startsWith('new-')) {
-                                      handleSaveEngagement(item.id);
-                                    }
-                                  }}
-                                >
-                                  <Iconify icon="solar:check-circle-bold" width={20} sx={{ color: 'primary.main' }} />
-                                </IconButton>
-                              </Tooltip>
                               <Tooltip title="Comment">
                                 <IconButton
                                   size="small"
@@ -1587,72 +1729,68 @@ export function OverviewCompanyLevelView() {
                             </Stack>
                           </TableCell>
                         </TableRow>
-                        ));
-                      })()}
+                        ))}
                     </TableBody>
                   </Table>
-                ) : requestDirection === 'internal' ? (
-                  <Table size="small" sx={{ tableLayout: 'fixed', width: '100%' }}>
+
+                  {/* Indicator Text */}
+                  <Typography variant="body2" sx={{ mt: 5, px: 2, color: 'text.secondary' }}>
+                    These table show the items for{' '}
+                    <Box component="span" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+                      {selectedCategory === 'tax' ? 'Tax' : selectedCategory === 'audit' ? 'Audit' : selectedCategory === 'account' ? 'Account' : selectedCategory === 'secretary' ? 'Secretary' : 'Tax'}
+                    </Box>{' '}
+                    •{' '}
+                    <Box component="span" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+                      Provided by client
+                    </Box>
+                    .
+                  </Typography>
+                  </>
+                ) : requestDirection === 'provided-to-client' ? (
+                  <>
+                  <Table size="small" sx={{ tableLayout: 'fixed' }}>
                     <TableHead>
                       <TableRow>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Title
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral', width: '30%' }}>
+                          TITLE
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral', width: '10%' }}>
+                          ASSIGNEE
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral', width: '14%' }}>
+                          REMINDER & DUE
                         </TableCell>
                         <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Nature
+                          CLIENT'S ACTION
                         </TableCell>
                         <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Assignee
+                          TEMPLATE
                         </TableCell>
                         <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Reminder & Due
+                          ATTACHMENT
                         </TableCell>
                         <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Attachment
+                          REVIEW
                         </TableCell>
                         <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Review
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
-                          Actions
+                          ACTIONS
                         </TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {(() => {
-                        const filteredData = internalData.filter((item) => {
-                          if (statusFilterInternal === 'all') return true;
-                          if (statusFilterInternal === 'pending-upload') {
-                            return item.reviewStatus === 'pending' && item.attachmentStatus === 'upload';
-                          }
-                          if (statusFilterInternal === 'pending-review') {
-                            return item.reviewStatus === 'pending' && item.attachmentStatus === 'file';
-                          }
-                          if (statusFilterInternal === 'approved') {
-                            return item.reviewStatus === 'approved';
-                          }
-                          return true;
-                        });
-
-                        return filteredData.map((item, index) => (
+                      {providedToClientData.map((item, index) => (
                         <TableRow
                           key={item.id}
-                          draggable={item.isActive && !item.id.startsWith('new-')}
-                          onDragStart={() => item.isActive && !item.id.startsWith('new-') && handleDragStart(item.id)}
+                          hover
+                          draggable={item.isActive}
+                          onDragStart={() => item.isActive && handleDragStart(item.id)}
                           onDragOver={handleDragOver}
                           onDrop={(e) => handleDrop(e, item.id)}
                           onDragEnd={handleDragEnd}
                           sx={{
-                            bgcolor: item.isActive
-                              ? index % 2 === 0
-                                ? 'background.neutral'
-                                : 'background.paper'
-                              : 'action.disabledBackground',
                             opacity: item.isActive ? 1 : 0.6,
-                            '&:hover': {
-                              bgcolor: item.isActive ? 'action.hover' : 'action.disabledBackground',
-                            },
-                            cursor: item.isActive && !item.id.startsWith('new-') ? 'move' : 'not-allowed',
+                            cursor: item.isActive ? 'move' : 'not-allowed',
+                            '& .MuiTableCell-root': { py: 1 },
                             ...(!item.isActive && {
                               '& *': {
                                 color: 'text.disabled !important',
@@ -1661,15 +1799,15 @@ export function OverviewCompanyLevelView() {
                           }}
                         >
                           {/* Title Column */}
-                          <TableCell>
+                          <TableCell sx={{ width: '30%' }}>
                             <Stack direction="row" alignItems="center" spacing={1}>
                               <Box
                                 sx={{
                                   display: 'flex',
                                   alignItems: 'center',
-                                  cursor: item.isActive && !item.id.startsWith('new-') ? 'grab' : 'not-allowed',
+                                  cursor: item.isActive ? 'grab' : 'not-allowed',
                                   '&:active': {
-                                    cursor: item.isActive && !item.id.startsWith('new-') ? 'grabbing' : 'not-allowed',
+                                    cursor: item.isActive ? 'grabbing' : 'not-allowed',
                                   },
                                 }}
                               >
@@ -1691,22 +1829,555 @@ export function OverviewCompanyLevelView() {
                               />
                               <Box sx={{ flex: 1, minWidth: 0 }}>
                                 {item.id.startsWith('new-') ? (
-                                  <Stack spacing={0.5}>
-                                    <TextField
-                                      size="small"
-                                      value={item.title}
-                                      onChange={(e) => handleUpdateInternalField(item.id, 'title', e.target.value)}
-                                      placeholder="Title"
-                                      sx={{ '& .MuiOutlinedInput-input': { py: 0.75, fontSize: '0.8rem' } }}
+                                  <TextField
+                                    size="small"
+                                    placeholder="Enter title"
+                                    value={item.title}
+                                    onChange={(e) => {
+                                      handleUpdateProvidedToClientField(item.id, 'title', e.target.value);
+                                    }}
+                                    sx={{
+                                      width: '100%',
+                                      '& .MuiOutlinedInput-root': {
+                                        fontSize: '0.8rem',
+                                        py: 0.5,
+                                      },
+                                    }}
+                                  />
+                                ) : (
+                                  <>
+                                    <Typography
+                                      variant="body2"
+                                      sx={{
+                                        fontWeight: 500,
+                                        color: item.isActive ? 'text.primary' : 'text.disabled',
+                                        fontSize: '0.8rem',
+                                        lineHeight: 1.3,
+                                      }}
+                                    >
+                                      {item.title || ''}
+                                    </Typography>
+                                    {item.subtitle && (
+                                      <Typography
+                                        variant="caption"
+                                        sx={{
+                                          color: item.isActive ? 'text.secondary' : 'text.disabled',
+                                          display: 'block',
+                                          fontSize: '0.65rem',
+                                          lineHeight: 1.2,
+                                        }}
+                                      >
+                                        {item.subtitle}
+                                      </Typography>
+                                    )}
+                                  </>
+                                )}
+                              </Box>
+                            </Stack>
+                          </TableCell>
+
+                          {/* Assignee Column */}
+                          <TableCell sx={{ width: '10%' }}>
+                            <Select
+                              size="small"
+                              value={item.assignee}
+                              onChange={(e) => handleUpdateProvidedToClientField(item.id, 'assignee', e.target.value)}
+                              displayEmpty
+                              disabled={!item.isActive}
+                              sx={{ minWidth: 120, '& .MuiSelect-select': { py: 0.75, fontSize: '0.8rem' } }}
+                            >
+                              <MenuItem value="">
+                                <em>Select assignee</em>
+                              </MenuItem>
+                              {users.map((user) => (
+                                <MenuItem key={user} value={user}>
+                                  {user}
+                                </MenuItem>
+                              ))}
+                            </Select>
+                          </TableCell>
+
+                          {/* Reminder & Due Column */}
+                          <TableCell sx={{ width: '14%' }}>
+                            {item.id.startsWith('new-') ? (
+                              <Stack spacing={0.5}>
+                                <Select
+                                  size="small"
+                                  value={item.reminderFrequency}
+                                  onChange={(e) => {
+                                    handleUpdateProvidedToClientField(item.id, 'reminderFrequency', e.target.value);
+                                  }}
+                                  sx={{ fontSize: '0.7rem', minHeight: 28 }}
+                                >
+                                  <MenuItem value="Every 3 days">Every 3 days</MenuItem>
+                                  <MenuItem value="Every 7 days">Every 7 days</MenuItem>
+                                  <MenuItem value="Every 14 days">Every 14 days</MenuItem>
+                                  <MenuItem value="Custom">Custom</MenuItem>
+                                </Select>
+                                <TextField
+                                  size="small"
+                                  placeholder="Due date"
+                                  value={item.dueDate}
+                                  onChange={(e) => {
+                                    handleUpdateProvidedToClientField(item.id, 'dueDate', e.target.value);
+                                  }}
+                                  sx={{ fontSize: '0.7rem', '& .MuiOutlinedInput-root': { py: 0.5 } }}
+                                />
+                              </Stack>
+                            ) : (
+                              <Stack spacing={0.25}>
+                                <Select
+                                  size="small"
+                                  value={item.reminderFrequency}
+                                  onChange={(e) => {
+                                    handleUpdateProvidedToClientField(item.id, 'reminderFrequency', e.target.value);
+                                  }}
+                                  disabled={!item.isActive}
+                                  renderValue={(value) => {
+                                    return (
+                                      <Chip
+                                        label={
+                                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                            <span>{value}</span>
+                                            <Iconify 
+                                              icon="eva:arrow-ios-downward-fill" 
+                                              width={14} 
+                                              sx={{ color: 'primary.main' }}
+                                            />
+                                          </Box>
+                                        }
+                                        size="small"
+                                        color="primary"
+                                        sx={{ 
+                                          fontSize: '0.7rem', 
+                                          height: 20,
+                                          border: 'none',
+                                          '& .MuiChip-label': { px: 1, display: 'flex', alignItems: 'center' },
+                                        }}
+                                      />
+                                    );
+                                  }}
+                                  sx={{ 
+                                    fontSize: '0.7rem', 
+                                    minHeight: 28,
+                                    '& .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '&:hover .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '&.Mui-disabled .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '& .MuiSelect-icon': {
+                                      display: 'none',
+                                    },
+                                  }}
+                                >
+                                  <MenuItem value="Every 3 days">Every 3 days</MenuItem>
+                                  <MenuItem value="Every 7 days">Every 7 days</MenuItem>
+                                  <MenuItem value="Every 14 days">Every 14 days</MenuItem>
+                                  <MenuItem value="Custom">Custom</MenuItem>
+                                </Select>
+                                <Stack direction="row" alignItems="center" spacing={0.5}>
+                                  <IconButton
+                                    size="small"
+                                    onClick={() => handleOpenDatePicker(item.id, 'provided-to-client', item.dueDate)}
+                                    disabled={!item.isActive}
+                                    sx={{ p: 0.5 }}
+                                  >
+                                    <Iconify icon="solar:calendar-date-bold" width={16} sx={{ color: 'text.secondary' }} />
+                                  </IconButton>
+                                  <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
+                                    Due: {item.dueDate}
+                                  </Typography>
+                                </Stack>
+                              </Stack>
+                            )}
+                          </TableCell>
+
+                          {/* Client's Action Column */}
+                          <TableCell>
+                            <Chip
+                              label={item.clientAction}
+                              size="small"
+                              sx={{ 
+                                width: '100%',
+                                fontSize: '0.7rem',
+                                bgcolor: 'background.neutral',
+                                color: 'text.primary',
+                                '& .MuiChip-label': { px: 0.5, overflow: 'hidden', textOverflow: 'ellipsis' }
+                              }}
+                            />
+                          </TableCell>
+
+                          {/* Template Column */}
+                          <TableCell>
+                            <Button
+                              size="small"
+                              variant="contained"
+                              color="primary"
+                              disabled={!item.isActive}
+                              sx={{ textTransform: 'none', fontSize: '0.65rem', minHeight: 24, px: 1 }}
+                            >
+                              {item.template}
+                            </Button>
+                          </TableCell>
+
+                          {/* Attachment Column */}
+                          <TableCell>
+                            <Stack spacing={0.25}>
+                              {item.reviewStatus === 'rejected' ? (
+                                <>
+                                  {/* File button above */}
+                                  <Box sx={{ position: 'relative', width: '100%' }}>
+                                    <Box
+                                      sx={{
+                                        position: 'absolute',
+                                        left: 8,
+                                        top: '50%',
+                                        transform: 'translateY(-50%)',
+                                        width: 8,
+                                        height: 8,
+                                        borderRadius: '50%',
+                                        bgcolor: item.isActive ? 'success.main' : 'text.disabled',
+                                        zIndex: 1,
+                                      }}
                                     />
-                                    <TextField
+                                    <Button
                                       size="small"
-                                      value={item.subtitle || ''}
-                                      onChange={(e) => handleUpdateInternalField(item.id, 'subtitle', e.target.value)}
-                                      placeholder="Subtitle"
-                                      sx={{ '& .MuiOutlinedInput-input': { py: 0.75, fontSize: '0.65rem' } }}
+                                      variant="contained"
+                                      color="primary"
+                                      disabled={!item.isActive}
+                                      startIcon={<Iconify icon="solar:file-text-bold" width={14} />}
+                                      sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
+                                    >
+                                      File
+                                    </Button>
+                                  </Box>
+                                  {/* Upload button below */}
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    disabled={!item.isActive}
+                                    startIcon={<Iconify icon="eva:cloud-upload-fill" width={14} />}
+                                    sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
+                                  >
+                                    Upload
+                                  </Button>
+                                </>
+                              ) : item.attachmentStatus === 'upload' ? (
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  disabled={!item.isActive}
+                                  startIcon={<Iconify icon="eva:cloud-upload-fill" width={14} />}
+                                  sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
+                                >
+                                  Upload
+                                </Button>
+                              ) : (
+                                <Box sx={{ position: 'relative', width: '100%' }}>
+                                  <Box
+                                    sx={{
+                                      position: 'absolute',
+                                      left: 8,
+                                      top: '50%',
+                                      transform: 'translateY(-50%)',
+                                      width: 8,
+                                      height: 8,
+                                      borderRadius: '50%',
+                                      bgcolor: item.isActive ? 'success.main' : 'text.disabled',
+                                      zIndex: 1,
+                                    }}
+                                  />
+                                  <Button
+                                    size="small"
+                                    variant="contained"
+                                    color="primary"
+                                    disabled={!item.isActive}
+                                    startIcon={<Iconify icon="solar:file-text-bold" width={14} />}
+                                    sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
+                                  >
+                                    File
+                                  </Button>
+                                </Box>
+                              )}
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  color: item.attachmentStatus === 'upload' && item.reviewStatus === 'rejected' ? 'error.main' : 'text.secondary',
+                                  fontSize: '0.7rem',
+                                }}
+                              >
+                                {item.attachmentStatus === 'upload' ? 'Last requested: ' : 'Uploaded: '}
+                                {item.attachmentDate}
+                              </Typography>
+                            </Stack>
+                          </TableCell>
+
+                          {/* Review Column */}
+                          <TableCell>
+                            <Select
+                              size="small"
+                              value={item.reviewStatus}
+                              onChange={(e) => {
+                                handleUpdateProvidedToClientField(item.id, 'reviewStatus', e.target.value as 'pending' | 'rejected' | 'approved');
+                              }}
+                              disabled={!item.isActive}
+                              renderValue={(value) => {
+                                const statusColors = {
+                                  rejected: { bg: '#ffebee', color: '#c62828' },
+                                  pending: { bg: '#fff3e0', color: '#e65100' },
+                                  approved: { bg: '#e8f5e9', color: '#2e7d32' },
+                                };
+                                const colors = statusColors[value as keyof typeof statusColors] || statusColors.pending;
+                                const label = value === 'rejected' ? 'Rejected' : value === 'approved' ? 'Approved' : 'Pending';
+                                return (
+                                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                    <Chip
+                                      label={label}
+                                      size="small"
+                                      sx={{
+                                        bgcolor: colors.bg,
+                                        color: colors.color,
+                                        fontSize: '0.7rem',
+                                        fontWeight: 500,
+                                        height: 20,
+                                        border: 'none',
+                                        '& .MuiChip-label': { px: 1 },
+                                      }}
                                     />
-                                  </Stack>
+                                    <Iconify 
+                                      icon="eva:arrow-ios-downward-fill" 
+                                      width={14} 
+                                      sx={{ color: colors.color }}
+                                    />
+                                  </Box>
+                                );
+                              }}
+                              sx={{ 
+                                fontSize: '0.7rem', 
+                                minHeight: 28, 
+                                minWidth: 100,
+                                '& .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '&:hover .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '&.Mui-disabled .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '& .MuiSelect-icon': {
+                                  display: 'none',
+                                },
+                              }}
+                            >
+                              <MenuItem
+                                value="pending"
+                                sx={{
+                                  '&.Mui-selected': { bgcolor: '#fff3e0' },
+                                  '&:hover': { bgcolor: '#fff3e0' },
+                                }}
+                              >
+                                <Chip
+                                  label="Pending"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#fff3e0',
+                                    color: '#e65100',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 500,
+                                    height: 20,
+                                    '& .MuiChip-label': { px: 1 },
+                                  }}
+                                />
+                              </MenuItem>
+                              <MenuItem
+                                value="rejected"
+                                sx={{
+                                  '&.Mui-selected': { bgcolor: '#ffebee' },
+                                  '&:hover': { bgcolor: '#ffebee' },
+                                }}
+                              >
+                                <Chip
+                                  label="Reject"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#ffebee',
+                                    color: '#c62828',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 500,
+                                    height: 20,
+                                    '& .MuiChip-label': { px: 1 },
+                                  }}
+                                />
+                              </MenuItem>
+                              <MenuItem
+                                value="approved"
+                                sx={{
+                                  '&.Mui-selected': { bgcolor: '#e8f5e9' },
+                                  '&:hover': { bgcolor: '#e8f5e9' },
+                                }}
+                              >
+                                <Chip
+                                  label="Approve"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#e8f5e9',
+                                    color: '#2e7d32',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 500,
+                                    height: 20,
+                                    '& .MuiChip-label': { px: 1 },
+                                  }}
+                                />
+                              </MenuItem>
+                            </Select>
+                          </TableCell>
+
+                          {/* Actions Column */}
+                          <TableCell>
+                            <Stack direction="row" spacing={0.5}>
+                              <Tooltip title="Comment">
+                                <IconButton
+                                  size="small"
+                                  disabled={!item.isActive}
+                                  onClick={() => {
+                                    setSelectedMessageItem({ id: item.id, title: item.title });
+                                    messageDrawer.onTrue();
+                                  }}
+                                >
+                                  <Iconify icon="solar:chat-round-dots-bold" width={20} sx={{ color: 'text.secondary' }} />
+                                </IconButton>
+                              </Tooltip>
+                              <Tooltip title="Delete">
+                                <IconButton size="small" disabled={!item.isActive} onClick={() => handleDeleteRow(item.id)}>
+                                  <Iconify icon="solar:trash-bin-trash-bold" width={20} sx={{ color: 'error.main' }} />
+                                </IconButton>
+                              </Tooltip>
+                            </Stack>
+                          </TableCell>
+                        </TableRow>
+                        ))}
+                    </TableBody>
+                  </Table>
+
+                  {/* Indicator Text */}
+                  <Typography variant="body2" sx={{ mt: 2, px: 2, color: 'text.secondary' }}>
+                    These request items will be used when you generate a PBC list for{' '}
+                    <Box component="span" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+                      {selectedCategory === 'tax' ? 'Tax' : selectedCategory === 'audit' ? 'Audit' : selectedCategory === 'account' ? 'Account' : selectedCategory === 'secretary' ? 'Secretary' : 'Tax'}
+                    </Box>{' '}
+                    •{' '}
+                    <Box component="span" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+                      Provided to client
+                    </Box>
+                    .
+                  </Typography>
+                  </>
+                ) : requestDirection === 'internal' ? (
+                  <>
+                  <Table size="small" sx={{ tableLayout: 'fixed' }}>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral', width: '30%' }}>
+                          TITLE
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
+                          NATURE
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral', width: '10%' }}>
+                          ASSIGNEE
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral', width: '14%' }}>
+                          REMINDER & DUE
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
+                          ATTACHMENT
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
+                          REVIEW
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', bgcolor: 'background.neutral' }}>
+                          ACTIONS
+                        </TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {internalData.map((item, index) => (
+                        <TableRow
+                          key={item.id}
+                          hover
+                          draggable={item.isActive}
+                          onDragStart={() => item.isActive && handleDragStart(item.id)}
+                          onDragOver={handleDragOver}
+                          onDrop={(e) => handleDrop(e, item.id)}
+                          onDragEnd={handleDragEnd}
+                          sx={{
+                            opacity: item.isActive ? 1 : 0.6,
+                            cursor: item.isActive ? 'move' : 'not-allowed',
+                            '& .MuiTableCell-root': { py: 1 },
+                            ...(!item.isActive && {
+                              '& *': {
+                                color: 'text.disabled !important',
+                              },
+                            }),
+                          }}
+                        >
+                          {/* Title Column */}
+                          <TableCell sx={{ width: '30%' }}>
+                            <Stack direction="row" alignItems="center" spacing={1}>
+                              <Box
+                                sx={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  cursor: item.isActive ? 'grab' : 'not-allowed',
+                                  '&:active': {
+                                    cursor: item.isActive ? 'grabbing' : 'not-allowed',
+                                  },
+                                }}
+                              >
+                                <Iconify
+                                  icon="solar:list-bold"
+                                  width={18}
+                                  sx={{
+                                    color: item.isActive ? 'text.secondary' : 'text.disabled',
+                                    pointerEvents: 'none',
+                                  }}
+                                />
+                              </Box>
+                              <Switch
+                                size="small"
+                                checked={item.isActive}
+                                onChange={() => handleToggleActiveRow(item.id)}
+                                color="primary"
+                                disabled={false}
+                              />
+                              <Box sx={{ flex: 1, minWidth: 0 }}>
+                                {item.id.startsWith('new-') ? (
+                                  <TextField
+                                    size="small"
+                                    placeholder="Enter title"
+                                    value={item.title}
+                                    onChange={(e) => {
+                                      handleUpdateInternalField(item.id, 'title', e.target.value);
+                                    }}
+                                    sx={{
+                                      width: '100%',
+                                      '& .MuiOutlinedInput-root': {
+                                        fontSize: '0.8rem',
+                                        py: 0.5,
+                                      },
+                                    }}
+                                  />
                                 ) : (
                                   <>
                                     <Typography
@@ -1752,7 +2423,7 @@ export function OverviewCompanyLevelView() {
                           </TableCell>
 
                           {/* Assignee Column */}
-                          <TableCell>
+                          <TableCell sx={{ width: '10%' }}>
                             <Select
                               size="small"
                               value={item.assignee}
@@ -1773,133 +2444,351 @@ export function OverviewCompanyLevelView() {
                           </TableCell>
 
                           {/* Reminder & Due Column */}
-                          <TableCell>
-                            <Stack spacing={0.25}>
-                              {item.id.startsWith('new-') ? (
+                          <TableCell sx={{ width: '14%' }}>
+                            {item.id.startsWith('new-') ? (
+                              <Stack spacing={0.5}>
                                 <Select
                                   size="small"
                                   value={item.reminderFrequency}
-                                  onChange={(e) => handleUpdateInternalField(item.id, 'reminderFrequency', e.target.value)}
-                                  disabled={!item.isActive}
-                                  sx={{ width: 'fit-content', fontSize: '0.7rem', height: 20, '& .MuiSelect-select': { py: 0.25 } }}
+                                  onChange={(e) => {
+                                    handleUpdateInternalField(item.id, 'reminderFrequency', e.target.value);
+                                  }}
+                                  sx={{ fontSize: '0.7rem', minHeight: 28 }}
                                 >
                                   <MenuItem value="Every 3 days">Every 3 days</MenuItem>
                                   <MenuItem value="Every 7 days">Every 7 days</MenuItem>
                                   <MenuItem value="Every 14 days">Every 14 days</MenuItem>
                                   <MenuItem value="Custom">Custom</MenuItem>
                                 </Select>
-                              ) : (
-                                <Chip
-                                  label={item.reminderFrequency}
+                                <TextField
                                   size="small"
-                                  color="primary"
-                                  sx={{ width: 'fit-content', fontSize: '0.7rem', height: 20 }}
+                                  placeholder="Due date"
+                                  value={item.dueDate}
+                                  onChange={(e) => {
+                                    handleUpdateInternalField(item.id, 'dueDate', e.target.value);
+                                  }}
+                                  sx={{ fontSize: '0.7rem', '& .MuiOutlinedInput-root': { py: 0.5 } }}
                                 />
-                              )}
-                              <Stack direction="row" alignItems="center" spacing={0.5}>
-                                <Iconify icon="solar:calendar-date-bold" width={12} sx={{ color: 'text.secondary' }} />
-                                {item.id.startsWith('new-') ? (
-                                  <TextField
+                              </Stack>
+                            ) : (
+                              <Stack spacing={0.25}>
+                                <Select
+                                  size="small"
+                                  value={item.reminderFrequency}
+                                  onChange={(e) => {
+                                    handleUpdateInternalField(item.id, 'reminderFrequency', e.target.value);
+                                  }}
+                                  disabled={!item.isActive}
+                                  renderValue={(value) => {
+                                    return (
+                                      <Chip
+                                        label={
+                                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                            <span>{value}</span>
+                                            <Iconify 
+                                              icon="eva:arrow-ios-downward-fill" 
+                                              width={14} 
+                                              sx={{ color: 'primary.main' }}
+                                            />
+                                          </Box>
+                                        }
+                                        size="small"
+                                        color="primary"
+                                        sx={{ 
+                                          fontSize: '0.7rem', 
+                                          height: 20,
+                                          border: 'none',
+                                          '& .MuiChip-label': { px: 1, display: 'flex', alignItems: 'center' },
+                                        }}
+                                      />
+                                    );
+                                  }}
+                                  sx={{ 
+                                    fontSize: '0.7rem', 
+                                    minHeight: 28,
+                                    '& .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '&:hover .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '&.Mui-disabled .MuiOutlinedInput-notchedOutline': {
+                                      border: 'none',
+                                    },
+                                    '& .MuiSelect-icon': {
+                                      display: 'none',
+                                    },
+                                  }}
+                                >
+                                  <MenuItem value="Every 3 days">Every 3 days</MenuItem>
+                                  <MenuItem value="Every 7 days">Every 7 days</MenuItem>
+                                  <MenuItem value="Every 14 days">Every 14 days</MenuItem>
+                                  <MenuItem value="Custom">Custom</MenuItem>
+                                </Select>
+                                <Stack direction="row" alignItems="center" spacing={0.5}>
+                                  <IconButton
                                     size="small"
-                                    value={item.dueDate}
-                                    onChange={(e) => handleUpdateInternalField(item.id, 'dueDate', e.target.value)}
+                                    onClick={() => handleOpenDatePicker(item.id, 'internal', item.dueDate)}
                                     disabled={!item.isActive}
-                                    sx={{ '& .MuiOutlinedInput-input': { py: 0.25, fontSize: '0.65rem' } }}
-                                  />
-                                ) : (
+                                    sx={{ p: 0.5 }}
+                                  >
+                                    <Iconify icon="solar:calendar-date-bold" width={16} sx={{ color: 'text.secondary' }} />
+                                  </IconButton>
                                   <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.65rem' }}>
                                     Due: {item.dueDate}
                                   </Typography>
-                                )}
+                                </Stack>
                               </Stack>
-                            </Stack>
+                            )}
                           </TableCell>
 
                           {/* Attachment Column */}
                           <TableCell>
-                            <Stack spacing={0.25}>
-                              {item.attachmentStatus === 'upload' ? (
-                                <Button
+                            {item.id.startsWith('new-') ? (
+                              <Stack spacing={0.5}>
+                                <Select
                                   size="small"
-                                  variant="outlined"
-                                  disabled={!item.isActive}
-                                  startIcon={<Iconify icon="eva:cloud-upload-fill" width={14} />}
-                                  sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28 }}
+                                  value={item.attachmentStatus}
+                                  onChange={(e) => {
+                                    handleUpdateInternalField(item.id, 'attachmentStatus', e.target.value as 'upload' | 'file');
+                                  }}
+                                  sx={{ fontSize: '0.7rem', minHeight: 28 }}
                                 >
-                                  Upload
-                                </Button>
-                              ) : (
-                                <Stack direction="row" alignItems="center" spacing={0.5}>
-                                  <Box
-                                    sx={{
-                                      width: 8,
-                                      height: 8,
-                                      borderRadius: '50%',
-                                      bgcolor: item.isActive ? 'success.main' : 'text.disabled',
-                                    }}
-                                  />
+                                  <MenuItem value="upload">Upload</MenuItem>
+                                  <MenuItem value="file">File</MenuItem>
+                                </Select>
+                                <TextField
+                                  size="small"
+                                  placeholder="Date"
+                                  value={item.attachmentDate}
+                                  onChange={(e) => {
+                                    handleUpdateInternalField(item.id, 'attachmentDate', e.target.value);
+                                  }}
+                                  sx={{ fontSize: '0.7rem', '& .MuiOutlinedInput-root': { py: 0.5 } }}
+                                />
+                              </Stack>
+                            ) : (
+                              <Stack spacing={0.25}>
+                                {item.reviewStatus === 'rejected' ? (
+                                  <>
+                                    {/* File button above */}
+                                    <Box sx={{ position: 'relative', width: '100%' }}>
+                                      <Box
+                                        sx={{
+                                          position: 'absolute',
+                                          left: 8,
+                                          top: '50%',
+                                          transform: 'translateY(-50%)',
+                                          width: 8,
+                                          height: 8,
+                                          borderRadius: '50%',
+                                          bgcolor: item.isActive ? 'success.main' : 'text.disabled',
+                                          zIndex: 1,
+                                        }}
+                                      />
+                                      <Button
+                                        size="small"
+                                        variant="contained"
+                                        color="primary"
+                                        disabled={!item.isActive}
+                                        startIcon={<Iconify icon="solar:file-text-bold" width={14} />}
+                                        sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
+                                      >
+                                        File
+                                      </Button>
+                                    </Box>
+                                    {/* Upload button below */}
+                                    <Button
+                                      size="small"
+                                      variant="outlined"
+                                      disabled={!item.isActive}
+                                      startIcon={<Iconify icon="eva:cloud-upload-fill" width={14} />}
+                                      sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
+                                    >
+                                      Upload
+                                    </Button>
+                                  </>
+                                ) : item.attachmentStatus === 'upload' ? (
                                   <Button
                                     size="small"
-                                    variant="contained"
-                                    color="primary"
+                                    variant="outlined"
                                     disabled={!item.isActive}
-                                    startIcon={<Iconify icon="solar:file-text-bold" width={14} />}
-                                    sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28 }}
+                                    startIcon={<Iconify icon="eva:cloud-upload-fill" width={14} />}
+                                    sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
                                   >
-                                    File
+                                    Upload
                                   </Button>
-                                  <IconButton size="small" disabled={!item.isActive} sx={{ p: 0.5 }}>
-                                    <Iconify icon="solar:close-circle-bold" width={16} sx={{ color: 'error.main' }} />
-                                  </IconButton>
-                                </Stack>
-                              )}
-                              <Typography
-                                variant="caption"
-                                sx={{
-                                  color: item.attachmentStatus === 'upload' && item.reviewStatus === 'rejected' ? 'error.main' : 'text.secondary',
-                                  fontSize: '0.7rem',
-                                }}
-                              >
-                                {item.attachmentStatus === 'upload' ? 'Last requested: ' : 'Uploaded: '}
-                                {item.attachmentDate}
-                              </Typography>
-                            </Stack>
+                                ) : (
+                                  <Box sx={{ position: 'relative', width: '100%' }}>
+                                    <Box
+                                      sx={{
+                                        position: 'absolute',
+                                        left: 8,
+                                        top: '50%',
+                                        transform: 'translateY(-50%)',
+                                        width: 8,
+                                        height: 8,
+                                        borderRadius: '50%',
+                                        bgcolor: item.isActive ? 'success.main' : 'text.disabled',
+                                        zIndex: 1,
+                                      }}
+                                    />
+                                    <Button
+                                      size="small"
+                                      variant="contained"
+                                      color="primary"
+                                      disabled={!item.isActive}
+                                      startIcon={<Iconify icon="solar:file-text-bold" width={14} />}
+                                      sx={{ textTransform: 'none', fontSize: '0.7rem', minHeight: 28, width: '100%' }}
+                                    >
+                                      File
+                                    </Button>
+                                  </Box>
+                                )}
+                                <Typography
+                                  variant="caption"
+                                  sx={{
+                                    color: item.attachmentStatus === 'upload' && item.reviewStatus === 'rejected' ? 'error.main' : 'text.secondary',
+                                    fontSize: '0.7rem',
+                                  }}
+                                >
+                                  {item.attachmentStatus === 'upload' ? 'Last requested: ' : 'Uploaded: '}
+                                  {item.attachmentDate}
+                                </Typography>
+                              </Stack>
+                            )}
                           </TableCell>
 
                           {/* Review Column */}
                           <TableCell>
-                            {item.reviewStatus ? (
-                              <Chip
-                                label={item.reviewStatus.charAt(0).toUpperCase() + item.reviewStatus.slice(1)}
-                                size="small"
-                                color={
-                                  item.reviewStatus === 'approved'
-                                    ? 'success'
-                                    : item.reviewStatus === 'rejected'
-                                      ? 'error'
-                                      : 'warning'
-                                }
-                                sx={{ fontSize: '0.65rem', fontWeight: 500, height: 18 }}
-                              />
-                            ) : null}
+                            <Select
+                              size="small"
+                              value={item.reviewStatus}
+                              onChange={(e) => {
+                                handleUpdateInternalField(item.id, 'reviewStatus', e.target.value as 'pending' | 'rejected' | 'approved');
+                              }}
+                              disabled={!item.isActive}
+                              renderValue={(value) => {
+                                const statusColors = {
+                                  rejected: { bg: '#ffebee', color: '#c62828' },
+                                  pending: { bg: '#fff3e0', color: '#e65100' },
+                                  approved: { bg: '#e8f5e9', color: '#2e7d32' },
+                                };
+                                const colors = statusColors[value as keyof typeof statusColors] || statusColors.pending;
+                                const label = value === 'rejected' ? 'Rejected' : value === 'approved' ? 'Approved' : 'Pending';
+                                return (
+                                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                    <Chip
+                                      label={label}
+                                      size="small"
+                                      sx={{
+                                        bgcolor: colors.bg,
+                                        color: colors.color,
+                                        fontSize: '0.7rem',
+                                        fontWeight: 500,
+                                        height: 20,
+                                        border: 'none',
+                                        '& .MuiChip-label': { px: 1 },
+                                      }}
+                                    />
+                                    <Iconify 
+                                      icon="eva:arrow-ios-downward-fill" 
+                                      width={14} 
+                                      sx={{ color: colors.color }}
+                                    />
+                                  </Box>
+                                );
+                              }}
+                              sx={{ 
+                                fontSize: '0.7rem', 
+                                minHeight: 28, 
+                                minWidth: 100,
+                                '& .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '&:hover .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '&.Mui-disabled .MuiOutlinedInput-notchedOutline': {
+                                  border: 'none',
+                                },
+                                '& .MuiSelect-icon': {
+                                  display: 'none',
+                                },
+                              }}
+                            >
+                              <MenuItem
+                                value="pending"
+                                sx={{
+                                  '&.Mui-selected': { bgcolor: '#fff3e0' },
+                                  '&:hover': { bgcolor: '#fff3e0' },
+                                }}
+                              >
+                                <Chip
+                                  label="Pending"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#fff3e0',
+                                    color: '#e65100',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 500,
+                                    height: 20,
+                                    '& .MuiChip-label': { px: 1 },
+                                  }}
+                                />
+                              </MenuItem>
+                              <MenuItem
+                                value="rejected"
+                                sx={{
+                                  '&.Mui-selected': { bgcolor: '#ffebee' },
+                                  '&:hover': { bgcolor: '#ffebee' },
+                                }}
+                              >
+                                <Chip
+                                  label="Reject"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#ffebee',
+                                    color: '#c62828',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 500,
+                                    height: 20,
+                                    '& .MuiChip-label': { px: 1 },
+                                  }}
+                                />
+                              </MenuItem>
+                              <MenuItem
+                                value="approved"
+                                sx={{
+                                  '&.Mui-selected': { bgcolor: '#e8f5e9' },
+                                  '&:hover': { bgcolor: '#e8f5e9' },
+                                }}
+                              >
+                                <Chip
+                                  label="Approve"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: '#e8f5e9',
+                                    color: '#2e7d32',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 500,
+                                    height: 20,
+                                    '& .MuiChip-label': { px: 1 },
+                                  }}
+                                />
+                              </MenuItem>
+                            </Select>
                           </TableCell>
 
                           {/* Actions Column */}
                           <TableCell>
                             <Stack direction="row" spacing={0.5}>
-                              <Tooltip title={item.id.startsWith('new-') ? 'Save' : 'Approve'}>
-                                <IconButton
-                                  size="small"
-                                  disabled={!item.isActive}
-                                  onClick={() => {
-                                    if (item.id.startsWith('new-')) {
-                                      handleSaveEngagement(item.id);
-                                    }
-                                  }}
-                                >
-                                  <Iconify icon="solar:check-circle-bold" width={20} sx={{ color: 'primary.main' }} />
-                                </IconButton>
-                              </Tooltip>
                               <Tooltip title="Comment">
                                 <IconButton
                                   size="small"
@@ -1920,204 +2809,28 @@ export function OverviewCompanyLevelView() {
                             </Stack>
                           </TableCell>
                         </TableRow>
-                        ));
-                      })()}
+                        ))}
                     </TableBody>
                   </Table>
+
+                  {/* Indicator Text */}
+                  <Typography variant="body2" sx={{ mt: 2, px: 2, color: 'text.secondary' }}>
+                    These request items will be used when you generate a PBC list for{' '}
+                    <Box component="span" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+                      {selectedCategory === 'tax' ? 'Tax' : selectedCategory === 'audit' ? 'Audit' : selectedCategory === 'account' ? 'Account' : selectedCategory === 'secretary' ? 'Secretary' : 'Tax'}
+                    </Box>{' '}
+                    •{' '}
+                    <Box component="span" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
+                      Internal
+                    </Box>
+                    .
+                  </Typography>
+                  </>
                 ) : null}
               </Box>
             </Card>
+            </Box>
           </Box>
-        </Box>
-
-        {/* Right Info Bar - Collapsible */}
-        <Box
-          sx={{
-            width: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            px: { xs: 2, sm: 3, xl: 5 },
-            pt: { lg: 3, xl: 3 },
-            pb: { xs: 8, xl: 10 },
-            flexShrink: { lg: 0 },
-            gap: { xs: 2, lg: 2 },
-            maxWidth: { lg: 320, xl: 360 },
-            bgcolor: { lg: 'background.neutral' },
-            [`& .${cardClasses.root}`]: {
-              p: { xs: 3, lg: 0 },
-              boxShadow: { lg: 'none' },
-              bgcolor: { lg: 'transparent' },
-            },
-          }}
-        >
-          <Card>
-            {/* Collapse Button */}
-            <Button
-              fullWidth
-              onClick={collapseInfoBar.onToggle}
-              endIcon={
-                <Iconify
-                  icon={collapseInfoBar.value ? 'eva:arrow-ios-downward-fill' : 'eva:arrow-ios-forward-fill'}
-                  width={16}
-                />
-              }
-              sx={{
-                justifyContent: 'space-between',
-                px: 2,
-                py: 1,
-                height: 32,
-                typography: 'overline',
-                fontSize: '0.7rem',
-                color: 'text.secondary',
-                bgcolor: 'background.neutral',
-                '&:hover': {
-                  bgcolor: 'action.hover',
-                },
-              }}
-            >
-              Info Bar
-            </Button>
-
-            {/* Collapsible Content */}
-            <Collapse in={collapseInfoBar.value}>
-              <Box sx={{ p: 2 }}>
-                {/* Year/Month Selector */}
-                <Box sx={{ mb: 2 }}>
-                  <FormControl fullWidth size="small">
-                    <Select
-                      value={`${selectedYear} - ${selectedMonth}`}
-                      onChange={(e) => {
-                        const value = e.target.value as string;
-                        const [year, month] = value.split(' - ');
-                        setSelectedYear(year);
-                        setSelectedMonth(month);
-                      }}
-                      IconComponent={() => (
-                        <Iconify icon="solar:calendar-date-bold" width={18} sx={{ color: 'text.secondary', mr: 1 }} />
-                      )}
-                      sx={{
-                        fontWeight: 'bold',
-                        color: 'primary.main',
-                        '& .MuiSelect-select': {
-                          py: 1,
-                          px: 1.5,
-                        },
-                        '& .MuiOutlinedInput-notchedOutline': {
-                          borderColor: 'primary.main',
-                        },
-                      }}
-                    >
-                      {years.map((year) =>
-                        months.map((month) => (
-                          <MenuItem key={`${year}-${month}`} value={`${year} - ${month}`}>
-                            {year} - {month}
-                          </MenuItem>
-                        ))
-                      )}
-                    </Select>
-                  </FormControl>
-                </Box>
-
-                {/* Task List */}
-                <Stack spacing={1}>
-                  {taskData.map((task) => (
-                    <Box
-                      key={task.category}
-                      sx={{
-                        p: 1,
-                        borderRadius: 1,
-                        bgcolor: 'grey.100',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        minHeight: 36,
-                      }}
-                    >
-                      <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.875rem' }}>
-                        {task.category}
-                      </Typography>
-                      <Box
-                        sx={{
-                          px: 1,
-                          py: 0.25,
-                          borderRadius: 1,
-                          bgcolor: 'primary.lighter',
-                          color: 'primary.main',
-                          fontWeight: 'medium',
-                        }}
-                      >
-                        <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
-                          {task.completed}/{task.total}
-                        </Typography>
-                      </Box>
-                    </Box>
-                  ))}
-                </Stack>
-              </Box>
-            </Collapse>
-          </Card>
-
-          {/* Overdue Bar */}
-          <Card
-            sx={{
-              border: '1px solid',
-              borderColor: 'divider',
-            }}
-          >
-            {/* Collapse Button */}
-            <Button
-              fullWidth
-              onClick={collapseOverdue.onToggle}
-              endIcon={
-                <Iconify
-                  icon={collapseOverdue.value ? 'eva:arrow-ios-downward-fill' : 'eva:arrow-ios-forward-fill'}
-                  width={16}
-                />
-              }
-              sx={{
-                justifyContent: 'space-between',
-                px: 2,
-                py: 1,
-                height: 32,
-                typography: 'overline',
-                fontSize: '0.7rem',
-                color: 'text.secondary',
-                bgcolor: 'background.neutral',
-                borderBottom: '1px solid',
-                borderColor: 'divider',
-                '&:hover': {
-                  bgcolor: 'action.hover',
-                },
-              }}
-            >
-              Overdue
-            </Button>
-
-            {/* Collapsible Content */}
-            <Collapse in={collapseOverdue.value}>
-              <Box sx={{ p: 2 }}>
-                <Stack spacing={1.5}>
-                  <Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-                      TOTAL OVERDUE FILES
-                    </Typography>
-                    <Typography variant="h6" sx={{ mt: 0.5, fontWeight: 'bold', fontSize: '1.1rem' }}>
-                      {fNumber(overdueData.totalFiles)}
-                    </Typography>
-                  </Box>
-                  <Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-                      AMOUNT OF OVERDUE PAYMENTS
-                    </Typography>
-                    <Typography variant="h6" sx={{ mt: 0.5, fontWeight: 'bold', fontSize: '1.1rem' }}>
-                      {fCurrency(overdueData.totalPayments)}
-                    </Typography>
-                  </Box>
-                </Stack>
-              </Box>
-            </Collapse>
-          </Card>
-        </Box>
       </Box>
 
       {/* Settings Drawer */}
@@ -2958,6 +3671,212 @@ export function OverviewCompanyLevelView() {
                 </IconButton>
               </Stack>
             </Box>
+          </Box>
+        </Box>
+      </Drawer>
+
+      {/* Date Picker Dialog */}
+      <Dialog
+        open={!!datePickerOpen}
+        onClose={handleCloseDatePicker}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Select Date</DialogTitle>
+        <DialogContent>
+          <LocalizationProvider dateAdapter={AdapterDayjs}>
+            <DateCalendar
+              value={selectedDate}
+              onChange={handleDateChange}
+            />
+          </LocalizationProvider>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCloseDatePicker} variant="outlined" color="inherit">
+            Cancel
+          </Button>
+          <Button onClick={handleConfirmDate} variant="contained" disabled={!selectedDate}>
+            Confirm
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Notes Drawer */}
+      <Drawer
+        anchor="right"
+        open={notesDrawer.value}
+        onClose={notesDrawer.onFalse}
+        ModalProps={{
+          sx: {
+            zIndex: 1300,
+            '& .MuiBackdrop-root': {
+              bgcolor: 'rgba(0, 0, 0, 0.5)',
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+            },
+          },
+        }}
+        slotProps={{
+          paper: {
+            sx: {
+              width: { xs: '100%', sm: 500, md: 700 },//control width of interna notes tab
+              maxWidth: '95vw',
+            },
+          },
+        }}
+      >
+        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+          {/* Header */}
+          <Box
+            sx={{
+              p: 3,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              borderBottom: '1px solid',
+              borderColor: 'divider',
+            }}
+          >
+            <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
+              Custom Notes
+            </Typography>
+            <IconButton
+              size="small"
+              onClick={notesDrawer.onFalse}
+              sx={{ color: 'text.secondary' }}
+            >
+              <Iconify icon="mingcute:close-line" width={20} />
+            </IconButton>
+          </Box>
+
+          {/* Content */}
+          <Scrollbar sx={{ flex: 1 }}>
+            <Box sx={{ p: 3 }}>
+              <Stack spacing={2}>
+                {/* Note Input */}
+                <TextField
+                  fullWidth
+                  multiline
+                  rows={4}
+                  value={newNoteContent}
+                  onChange={(e) => setNewNoteContent(e.target.value)}
+                  placeholder="Eg. Prefers WhatsApp reminders, invoices to holding company, internal workflow tips."
+                  sx={{
+                    '& .MuiOutlinedInput-root': {
+                      fontSize: '0.875rem',
+                    },
+                  }}
+                />
+
+                {/* Existing Notes List Grouped by Year */}
+                {notes.length > 0 && (
+                  <Box>
+                    <Stack spacing={2}>
+                      {sortedYears.map((year, yearIndex) => (
+                        <Box key={year}>
+                          {/* Year Indicator */}
+                          <Typography
+                            variant="subtitle2"
+                            sx={{
+                              fontWeight: 'bold',
+                              color: 'text.secondary',
+                              mb: 1,
+                              fontSize: '0.875rem',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.5px',
+                            }}
+                          >
+                            {year}
+                          </Typography>
+                          
+                          {/* Notes for this year */}
+                          <Stack spacing={0.5}>
+                            {notesByYear[year].map((note, noteIndex) => (
+                              <Box key={note.id}>
+                                <Box
+                                  sx={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'flex-start',
+                                    mb: 0.25,
+                                  }}
+                                >
+                                  <Typography variant="body2" sx={{ color: 'text.primary', fontSize: '0.875rem', lineHeight: 1.4 }}>
+                                    {note.content}
+                                  </Typography>
+                                  <Link
+                                    component="button"
+                                    onClick={() => handleDeleteNote(note.id)}
+                                    sx={{
+                                      color: 'error.main',
+                                      fontSize: '0.875rem',
+                                      textDecoration: 'none',
+                                      cursor: 'pointer',
+                                      ml: 2,
+                                      flexShrink: 0,
+                                      '&:hover': {
+                                        textDecoration: 'underline',
+                                      },
+                                    }}
+                                  >
+                                    Delete
+                                  </Link>
+                                </Box>
+                                <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '0.75rem', lineHeight: 1.2 }}>
+                                  Added by {note.addedBy} - {fDate(note.addedDate)}
+                                </Typography>
+                                {noteIndex < notesByYear[year].length - 1 && (
+                                  <Box
+                                    sx={{
+                                      mt: 1,
+                                      pt: 0.5,
+                                      borderTop: `1px solid ${theme.palette.divider}`,
+                                    }}
+                                  />
+                                )}
+                              </Box>
+                            ))}
+                          </Stack>
+                          
+                          {/* Separator between years */}
+                          {yearIndex < sortedYears.length - 1 && (
+                            <Box
+                              sx={{
+                                mt: 2,
+                                mb: 0.5,
+                                borderTop: `2px solid ${theme.palette.divider}`,
+                              }}
+                            />
+                          )}
+                        </Box>
+                      ))}
+                    </Stack>
+                  </Box>
+                )}
+              </Stack>
+            </Box>
+          </Scrollbar>
+
+          {/* Footer Actions */}
+          <Box
+            sx={{
+              p: 3,
+              borderTop: '1px solid',
+              borderColor: 'divider',
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: 2,
+            }}
+          >
+            <Button variant="outlined" color="inherit" onClick={handleCancelNote}>
+              Cancel
+            </Button>
+            <Button variant="contained" onClick={handleAddNote} disabled={!newNoteContent.trim()}>
+              Save note
+            </Button>
           </Box>
         </Box>
       </Drawer>

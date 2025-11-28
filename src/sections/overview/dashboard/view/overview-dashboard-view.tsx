@@ -151,10 +151,11 @@ export function OverviewDashboardView() {
         {/* Combined Metrics Card with Selector */}
         <Grid size={{ xs: 12, md: 5 }}>
           {(() => {
-            const [selectedMetric, setSelectedMetric] = useState<'payments' | 'files' | 'esignatures'>('payments');
+            const [selectedMetric, setSelectedMetric] = useState<'payments' | 'files' | 'esignatures' | 'reminders'>('payments');
 
             const filesTotal = 18450;
             const esignTotal = 980;
+            const reminderTotal = 3420;
             const filesChartData = {
               categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'],
               series: [{ data: [1200, 1500, 1800, 1600, 2000, 1900, 2100, 1950, 2300] }],
@@ -162,6 +163,10 @@ export function OverviewDashboardView() {
             const esignChartData = {
               categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'],
               series: [{ data: [60, 75, 90, 85, 100, 95, 110, 105, 120] }],
+            };
+            const reminderChartData = {
+              categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'],
+              series: [{ data: [280, 320, 350, 310, 380, 360, 400, 390, 420] }],
             };
 
             const metrics = {
@@ -172,7 +177,7 @@ export function OverviewDashboardView() {
                 chartData: chartData,
                 chartOptions: chartOptions,
                 percent: percent,
-                period: 'last month',
+                period: 'last 12 month',
               },
               files: {
                 title: 'Files received',
@@ -206,7 +211,7 @@ export function OverviewDashboardView() {
                 period: 'per month',
               },
               esignatures: {
-                title: 'E-signatures signed',
+                title: 'E-signatures',
                 value: esignTotal,
                 formatValue: (val: number) => fNumber(val),
                 chartData: esignChartData,
@@ -236,6 +241,37 @@ export function OverviewDashboardView() {
                 percent: percent,
                 period: 'per month',
               },
+              reminders: {
+                title: 'Reminder sent',
+                value: reminderTotal,
+                formatValue: (val: number) => fNumber(val),
+                chartData: reminderChartData,
+                chartOptions: useChart({
+                  chart: { sparkline: { enabled: true } },
+                  colors: [hexAlpha(theme.palette.primary.lighter, 0.64)],
+                  stroke: { width: 3 },
+                  grid: {
+                    padding: {
+                      top: 6,
+                      left: 6,
+                      right: 6,
+                      bottom: 6,
+                    },
+                  },
+                  xaxis: { categories: reminderChartData.categories },
+                  tooltip: {
+                    y: {
+                      formatter: (value: number) => fNumber(value),
+                      title: { formatter: () => '' },
+                    },
+                  },
+                  markers: {
+                    strokeColors: theme.vars.palette.primary.darker,
+                  },
+                }),
+                percent: percent,
+                period: 'last 12 month',
+              },
             };
 
             const currentMetric = metrics[selectedMetric];
@@ -243,27 +279,11 @@ export function OverviewDashboardView() {
             const renderTrending = () => (
               <Box
                 sx={{
-                  gap: 0.5,
                   display: 'flex',
                   alignItems: 'flex-end',
                   flexDirection: 'column',
                 }}
               >
-                <Box
-                  sx={{
-                    gap: 0.5,
-                    display: 'flex',
-                    alignItems: 'center',
-                    typography: 'subtitle2',
-                  }}
-                >
-                  <Iconify icon={currentMetric.percent >= 0 ? 'eva:trending-up-fill' : 'eva:trending-down-fill'} />
-                  <Box component="span">
-                    {currentMetric.percent > 0 && '+'}
-                    {fPercent(currentMetric.percent)}
-                  </Box>
-                </Box>
-
                 <Box component="span" sx={{ opacity: 0.64, typography: 'body2' }}>
                   {currentMetric.period}
                 </Box>
@@ -273,7 +293,7 @@ export function OverviewDashboardView() {
             return (
               <Card
                 sx={{
-                  p: 4,
+                  p: 3,
                   borderRadius: 3,
                   boxShadow: 'none',
                   position: 'relative',
@@ -281,10 +301,10 @@ export function OverviewDashboardView() {
                   bgcolor: 'primary.darker',
                 }}
               >
-                <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <Box sx={{ mb: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <Box sx={{ flex: 1 }}>
-                    <Box sx={{ mb: 2, display: 'flex', gap: 1, alignItems: 'center' }}>
-                      {(['payments', 'files', 'esignatures'] as const).map((key) => (
+                    <Box sx={{ mb: 1.5, display: 'flex', gap: 1, alignItems: 'center' }}>
+                      {(['payments', 'files', 'esignatures', 'reminders'] as const).map((key) => (
                         <Button
                           key={key}
                           variant={selectedMetric === key ? 'contained' : 'outlined'}
@@ -321,7 +341,7 @@ export function OverviewDashboardView() {
                   type="line"
                   series={currentMetric.chartData.series}
                   options={currentMetric.chartOptions}
-                  sx={{ height: 120 }}
+                  sx={{ height: 90 }}
                 />
 
                 <SvgColor
@@ -329,9 +349,9 @@ export function OverviewDashboardView() {
                   sx={{
                     top: 0,
                     left: 0,
-                    width: 280,
+                    width: 224,
                     zIndex: -1,
-                    height: 280,
+                    height: 224,
                     opacity: 0.08,
                     position: 'absolute',
                     color: 'primary.lighter',
@@ -358,14 +378,16 @@ export function OverviewDashboardView() {
                   color: 'primary.darker',
                   backgroundColor: 'common.white',
                   backgroundImage: `linear-gradient(135deg, ${varAlpha(theme.vars.palette.primary.lighterChannel, 0.48)}, ${varAlpha(theme.vars.palette.primary.lightChannel, 0.48)})`,
-                  maxHeight: '160px',
+                  maxHeight: '150px',
                   display: 'flex',
                   flexDirection: 'column',
                 }}
               >
-                <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <Box sx={{ width: 48, height: 50 }}>
-                    <Iconify icon="solar:bell-bing-bold-duotone" width={48} sx={{ color: 'primary.dark' }} />
+                <Box sx={{ mb: 2.5, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <Box sx={{ width: 38, height: 40 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
+                    OVERDUE 
+                  </Typography>
                   </Box>
                   <Link
                     component="button"
@@ -376,16 +398,16 @@ export function OverviewDashboardView() {
                   </Link>
                 </Box>
 
-                <Box sx={{ display: 'flex', flexDirection: 'row', gap: 1.5, width: '100%', flex: 0.5}}>
+                <Box sx={{ display: 'flex', flexDirection: 'row', gap: 1, width: '100%', flex: 0.5}}>
                   {/* Files Section */}
                   <Box sx={{ flex: 1, minWidth: 0, display: 'flex', gap: 1, alignItems: 'flex-start' }}>
                     <Iconify
                       icon="solar:file-bold-duotone"
                       width={24}
-                      sx={{ color: 'primary.dark', mt: 0.5, flexShrink: 0 }}
+                      sx={{ color: 'primary.dark', mt: 0, flexShrink: 0 }}
                     />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Box sx={{ mb: 0.5, display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+                      <Box sx={{ mb: 1.5, display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                           Files:
                         </Typography>
@@ -398,11 +420,9 @@ export function OverviewDashboardView() {
                             bgcolor: 'error.main',
                           }}
                         />
-                        <Label variant="filled" color="error" sx={{ fontSize: '0.625rem', height: 18, px: 0.5 }}>
-                          OVERDUE
-                        </Label>
+                       
                       </Box>
-                      <Typography variant="h4" sx={{ fontSize: '1.25rem' }}>{filesCount}</Typography>
+                      <Typography variant="h4" sx={{ fontSize: '1.25rem', lineHeight: 1.2 }}>{filesCount}</Typography>
                     </Box>
                   </Box>
 
@@ -411,10 +431,10 @@ export function OverviewDashboardView() {
                     <Iconify
                       icon="solar:bill-list-bold-duotone"
                       width={24}
-                      sx={{ color: 'primary.dark', mt: 0.5, flexShrink: 0 }}
+                      sx={{ color: 'primary.dark', mt: 0, flexShrink: 0 }}
                     />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Box sx={{ mb: 0.5, display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
+                      <Box sx={{ mb: 1.5, display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                           Payments:
                         </Typography>
@@ -427,11 +447,9 @@ export function OverviewDashboardView() {
                             bgcolor: 'error.main',
                           }}
                         />
-                        <Label variant="filled" color="error" sx={{ fontSize: '0.625rem', height: 18, px: 0.5 }}>
-                          OVERDUE
-                        </Label>
+                        
                       </Box>
-                      <Typography variant="h4" sx={{ fontSize: '1.25rem' }}>{fCurrency(paymentsAmount)}</Typography>
+                      <Typography variant="h4" sx={{ fontSize: '1.25rem', lineHeight: 1.2 }}>{fCurrency(paymentsAmount)}</Typography>
                     </Box>
                   </Box>
                 </Box>
@@ -441,9 +459,9 @@ export function OverviewDashboardView() {
                   sx={{
                     top: 0,
                     left: -20,
-                    width: 240,
+                    width: 192,
                     zIndex: -1,
-                    height: 240,
+                    height: 192,
                     opacity: 0.24,
                     position: 'absolute',
                     color: 'primary.main',
@@ -473,13 +491,13 @@ export function OverviewDashboardView() {
                   color: `${widgetColor}.darker`,
                   backgroundColor: 'common.white',
                   backgroundImage: `linear-gradient(135deg, ${varAlpha(theme.vars.palette[widgetColor].lighterChannel, 0.48)}, ${varAlpha(theme.vars.palette[widgetColor].lightChannel, 0.48)})`,
-                  maxHeight: '160px',
+                  maxHeight: '145px',
                   display: 'flex',
                   flexDirection: 'column',
                 }}
               >
                 {/* Header */}
-                <Box sx={{ mb: 0.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Box sx={{ mb: 0.2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
                     BILLING & WALLET
                   </Typography>
@@ -493,13 +511,13 @@ export function OverviewDashboardView() {
                 </Box>
 
                 {/* Subscription Info */}
-                <Typography variant="caption" sx={{ mb: 1.5, color: 'text.secondary' }}>
+                <Typography variant="caption" sx={{ mb: 0.3, color: 'text.secondary' }}>
                   Pro subscription: Renews {subscriptionRenewal}
                 </Typography>
 
                 {/* Clients Usage */}
                 <Box sx={{ mb: 1.5 }}>
-                  <Box sx={{ mb: 0.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Box sx={{ mb: 0.3, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                       Clients:
                     </Typography>
@@ -526,7 +544,7 @@ export function OverviewDashboardView() {
                 {/* Wallet Balance */}
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Box>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                    <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0 }}>
                       Wallet balance:
                     </Typography>
                     <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
@@ -560,9 +578,9 @@ export function OverviewDashboardView() {
                   sx={{
                     top: 0,
                     left: -20,
-                    width: 240,
+                    width: 192,
                     zIndex: -1,
-                    height: 240,
+                    height: 192,
                     opacity: 0.24,
                     position: 'absolute',
                     color: `${widgetColor}.main`,
@@ -574,10 +592,10 @@ export function OverviewDashboardView() {
         </Grid>
 
         {/* Spacer to push Product Sold card to the right (red box position) */}
-        <Grid size={{ xs: 12, sm: 6, md: 5 }} sx={{ mt: { xs: 0, md: -8 } }} />
+        <Grid size={{ xs: 12, sm: 6, md: 5 }} sx={{ mt: { xs: 0, md: -6 } }} />
 
         {/* Referral Code Card / Featured App Carousel */}
-        <Grid size={{ xs: 12, sm: 6, md: 6 }} sx={{ mt: { xs: 0, md: -25 } }}>
+        <Grid size={{ xs: 12, sm: 6, md: 6 }} sx={{ mt: { xs: 0, md: -18 } }}>
           {(() => {
             const { copy } = useCopyToClipboard();
             const referralCode = 'FH-9X2LQ';
@@ -598,8 +616,8 @@ export function OverviewDashboardView() {
                 <Card
                   sx={{
                     bgcolor: 'common.black',
-                    minHeight: '170px',
-                    height: '170px',
+                    minHeight: '136px',
+                    height: '136px',
                     position: 'relative',
                     overflow: 'hidden',
                   }}
@@ -635,7 +653,7 @@ export function OverviewDashboardView() {
                         key={item.id}
                         sx={{
                           width: 1,
-                          height: '170px',
+                          height: '136px',
                           position: 'relative',
                         }}
                       >
@@ -675,7 +693,7 @@ export function OverviewDashboardView() {
                               }),
                             },
                           }}
-                          sx={{ width: 1, height: '170px', objectFit: 'cover' }}
+                          sx={{ width: 1, height: '136px', objectFit: 'cover' }}
                         />
                       </Box>
                     ))}
@@ -687,21 +705,38 @@ export function OverviewDashboardView() {
             return (
               <Card
                 sx={{
-                  p: 2,
-                  minHeight: '170px',
+                  p: 1.5,
+                  minHeight: '109px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                 }}
               >
                 <Box>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 2 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 'bold', mb: 1, fontSize: '0.9375rem' }}>
                     Referral code
                   </Typography>
 
-                  <Typography variant="body2" sx={{ color: 'text.secondary', mb: 3 }}>
-                    Share with other firms to earn wallet credits for free.
-                  </Typography>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5 }}>
+                    <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
+                      Share with other firms to earn wallet credits for free.
+                    </Typography>
+                    <Link
+                      component="button"
+                      variant="body2"
+                      onClick={handleDoNotShowAgain}
+                      sx={{
+                        color: 'primary.main',
+                        cursor: 'pointer',
+                        textDecoration: 'none',
+                        fontSize: '0.625rem',
+                        ml: 2,
+                        flexShrink: 0,
+                      }}
+                    >
+                      Do not show again
+                    </Link>
+                  </Box>
 
                   <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                     <TextField
@@ -713,15 +748,15 @@ export function OverviewDashboardView() {
                         input: {
                           readOnly: true,
                           sx: {
-                            py: 0.75,
-                            fontSize: '0.875rem',
+                            py: 0.5,
+                            fontSize: '0.8125rem',
                           },
                         },
                       }}
                       sx={{
                         '& .MuiOutlinedInput-root': {
                           fontFamily: 'monospace',
-                          height: '32px',
+                          height: '28px',
                           '& fieldset': {
                             borderColor: varAlpha(theme.vars.palette.grey['500Channel'], 0.2),
                           },
@@ -734,10 +769,10 @@ export function OverviewDashboardView() {
                       onClick={handleCopy}
                       sx={{
                         minWidth: 'auto',
-                        px: 1.25,
-                        py: 0.5,
-                        height: '32px',
-                        fontSize: '0.75rem',
+                        px: 1,
+                        py: 0.375,
+                        height: '28px',
+                        fontSize: '0.6875rem',
                         borderColor: 'primary.main',
                         color: 'primary.main',
                         '&:hover': {
@@ -750,29 +785,13 @@ export function OverviewDashboardView() {
                     </Button>
                   </Box>
                 </Box>
-
-                <Link
-                  component="button"
-                  variant="body2"
-                  onClick={handleDoNotShowAgain}
-                  sx={{
-                    color: 'primary.main',
-                    cursor: 'pointer',
-                    textDecoration: 'none',
-                    fontSize: '0.675rem',
-                    alignSelf: 'flex-start',
-                    mt: 2,
-                  }}
-                >
-                  Do not show again
-                </Link>
               </Card>
             );
           })()}
         </Grid>
 
         {/* Company Table - Width matches Total Income (md:5) + Referral Code (md:6) = md:11 */}
-        <Grid size={{ xs: 12, md: 11 }}>
+        <Grid size={{ xs: 12, md: 11 }} sx={{ mt: { xs: 1, md: -2 } }}>
           {(() => {
             // Mock company data
             type ICompany = {
@@ -796,7 +815,6 @@ export function OverviewDashboardView() {
             ];
 
             const TABLE_HEAD: TableHeadCellProps[] = [
-              { id: 'checkbox', label: '', width: 48 },
               { id: 'name', label: 'COMPANY NAME' },
               { id: 'latestYearEnd', label: 'LATEST YEAR END' },
               { id: 'filesDue', label: 'FILES DUE', align: 'center' },
@@ -808,7 +826,7 @@ export function OverviewDashboardView() {
             const [tableData, setTableData] = useState<ICompany[]>(mockCompanies);
             const [editingRowId, setEditingRowId] = useState<string | null>(null);
             const rolloverDialog = useBoolean();
-            const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
+            const [selectedCompanyIds, setSelectedCompanyIds] = useState<string[]>([]);
             const filters = useSetState<{ name: string; group: string }>({
               name: '',
               group: 'all',
@@ -857,29 +875,29 @@ export function OverviewDashboardView() {
 
             const handleSelectRow = useCallback(
               (id: string) => {
-                // Single selection: if already selected, deselect; otherwise select only this one
-                if (selectedCompanyId === id) {
-                  setSelectedCompanyId(null);
-                  table.onSelectRow(id); // Deselect in table
-                } else {
-                  // Deselect previous selection if any
-                  if (selectedCompanyId) {
-                    table.onSelectRow(selectedCompanyId);
+                // Multiple selection: toggle the row in the array
+                setSelectedCompanyIds((prev) => {
+                  if (prev.includes(id)) {
+                    // Deselect
+                    table.onSelectRow(id);
+                    return prev.filter((selectedId) => selectedId !== id);
+                  } else {
+                    // Select
+                    table.onSelectRow(id);
+                    return [...prev, id];
                   }
-                  setSelectedCompanyId(id);
-                  table.onSelectRow(id); // Select new one
-                }
+                });
               },
-              [selectedCompanyId, table]
+              [table]
             );
 
             const handleRollover = useCallback(() => {
-              if (selectedCompanyId) {
+              if (selectedCompanyIds.length > 0) {
                 rolloverDialog.onTrue();
               }
-            }, [selectedCompanyId, rolloverDialog]);
+            }, [selectedCompanyIds, rolloverDialog]);
 
-            const selectedCompany = selectedCompanyId ? tableData.find((c) => c.id === selectedCompanyId) : null;
+            const selectedCompanies = tableData.filter((c) => selectedCompanyIds.includes(c.id));
 
             const handleCreateCompany = useCallback(() => {
               const newId = `new-${Date.now()}`;
@@ -895,6 +913,14 @@ export function OverviewDashboardView() {
               setEditingRowId(newId);
               table.onChangePage(null, 0);
             }, [currentFilters.group, table]);
+
+            const handleCreateOrRollover = useCallback(() => {
+              if (selectedCompanyIds.length > 0) {
+                handleRollover();
+              } else {
+                handleCreateCompany();
+              }
+            }, [selectedCompanyIds, handleRollover, handleCreateCompany]);
 
             const handleUpdateCompany = useCallback(
               (id: string, field: keyof ICompany, value: string | number) => {
@@ -991,20 +1017,13 @@ export function OverviewDashboardView() {
 
                     <Button
                       variant="outlined"
-                      startIcon={<Iconify icon="solar:add-circle-bold" />}
+                      startIcon={selectedCompanyIds.length > 0 ? undefined : <Iconify icon="solar:add-circle-bold" />}
                       sx={{ flexShrink: 0 }}
-                      onClick={handleCreateCompany}
+                      onClick={handleCreateOrRollover}
                     >
-                      Create Company
-                    </Button>
-
-                    <Button
-                      variant="outlined"
-                      sx={{ flexShrink: 0 }}
-                      disabled={!selectedCompanyId}
-                      onClick={handleRollover}
-                    >
-                      Rollover
+                      {selectedCompanyIds.length > 0 
+                        ? `Rollover${selectedCompanyIds.length > 1 ? ` (${selectedCompanyIds.length})` : ''}` 
+                        : 'Create Company'}
                     </Button>
                   </Stack>
                 </Box>
@@ -1026,14 +1045,6 @@ export function OverviewDashboardView() {
                           const isEditing = editingRowId === row.id;
                           return (
                             <TableRow key={row.id} hover sx={{ '& .MuiTableCell-root': { py: 1 } }}>
-                              <TableCell padding="checkbox">
-                                <Checkbox
-                                  checked={selectedCompanyId === row.id}
-                                  onClick={() => handleSelectRow(row.id)}
-                                  disabled={isEditing}
-                                />
-                              </TableCell>
-
                               <TableCell>
                                 {isEditing ? (
                                   <TextField
@@ -1147,9 +1158,13 @@ export function OverviewDashboardView() {
                                         <IconButton size="small" color="error">
                                           <Iconify icon="solar:trash-bin-trash-bold" />
                                         </IconButton>
-                                        <IconButton size="small" color="default">
-                                          <Iconify icon="solar:check-circle-bold" />
-                                        </IconButton>
+                                        <Checkbox
+                                          checked={selectedCompanyIds.includes(row.id)}
+                                          onClick={() => handleSelectRow(row.id)}
+                                          disabled={isEditing}
+                                          size="small"
+                                          sx={{ p: 0 }}
+                                        />
                                       </>
                                     )}
                                   </Stack>
@@ -1206,7 +1221,7 @@ export function OverviewDashboardView() {
                   </DialogTitle>
 
                   <DialogContent>
-                    {selectedCompany && (
+                    {selectedCompanies.length > 0 && (
                       <Box>
                         <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
                           Credits Balance Loading...
@@ -1228,69 +1243,71 @@ export function OverviewDashboardView() {
                                 { id: 'audited', label: 'AUDITED / UNAUDITED' },
                                 { id: 'creditsUsed', label: 'CREDITS USED' },
                               ]}
-                              rowCount={1}
+                              rowCount={selectedCompanies.length}
                               numSelected={0}
                               onSort={table.onSort}
                             />
 
                             <TableBody>
-                              <TableRow>
-                                <TableCell>
-                                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                    {selectedCompany.name}
-                                  </Typography>
-                                </TableCell>
-                                <TableCell>
-                                  <Typography variant="body2">437658683</Typography>
-                                </TableCell>
-                                <TableCell>
-                                  <Typography variant="body2">12/20/2027</Typography>
-                                </TableCell>
-                                <TableCell>
-                                  <Typography variant="body2">12/20/2026</Typography>
-                                </TableCell>
-                                <TableCell>
-                                  <TextField
-                                    size="small"
-                                    value="mm/dd/yyyy"
-                                    slotProps={{
-                                      input: {
-                                        endAdornment: (
-                                          <InputAdornment position="end">
-                                            <Iconify icon="solar:calendar-date-bold" width={20} />
-                                          </InputAdornment>
-                                        ),
-                                      },
-                                    }}
-                                    sx={{ width: 150 }}
-                                  />
-                                </TableCell>
-                                <TableCell>
-                                  <Select
-                                    size="small"
-                                    value="Default"
-                                    sx={{ width: 120 }}
-                                  >
-                                    <MenuItem value="Default">Default</MenuItem>
-                                  </Select>
-                                </TableCell>
-                                <TableCell>
-                                  <TextField size="small" value="-" sx={{ width: 100 }} />
-                                </TableCell>
-                                <TableCell>
-                                  <Select
-                                    size="small"
-                                    value="Unaudited"
-                                    sx={{ width: 120 }}
-                                  >
-                                    <MenuItem value="Unaudited">Unaudited</MenuItem>
-                                    <MenuItem value="Audited">Audited</MenuItem>
-                                  </Select>
-                                </TableCell>
-                                <TableCell>
-                                  <Typography variant="body2">0</Typography>
-                                </TableCell>
-                              </TableRow>
+                              {selectedCompanies.map((company) => (
+                                <TableRow key={company.id}>
+                                  <TableCell>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                      {company.name}
+                                    </Typography>
+                                  </TableCell>
+                                  <TableCell>
+                                    <Typography variant="body2">437658683</Typography>
+                                  </TableCell>
+                                  <TableCell>
+                                    <Typography variant="body2">12/20/2027</Typography>
+                                  </TableCell>
+                                  <TableCell>
+                                    <Typography variant="body2">12/20/2026</Typography>
+                                  </TableCell>
+                                  <TableCell>
+                                    <TextField
+                                      size="small"
+                                      value="mm/dd/yyyy"
+                                      slotProps={{
+                                        input: {
+                                          endAdornment: (
+                                            <InputAdornment position="end">
+                                              <Iconify icon="solar:calendar-date-bold" width={20} />
+                                            </InputAdornment>
+                                          ),
+                                        },
+                                      }}
+                                      sx={{ width: 150 }}
+                                    />
+                                  </TableCell>
+                                  <TableCell>
+                                    <Select
+                                      size="small"
+                                      value="Default"
+                                      sx={{ width: 120 }}
+                                    >
+                                      <MenuItem value="Default">Default</MenuItem>
+                                    </Select>
+                                  </TableCell>
+                                  <TableCell>
+                                    <TextField size="small" value="-" sx={{ width: 100 }} />
+                                  </TableCell>
+                                  <TableCell>
+                                    <Select
+                                      size="small"
+                                      value="Unaudited"
+                                      sx={{ width: 120 }}
+                                    >
+                                      <MenuItem value="Unaudited">Unaudited</MenuItem>
+                                      <MenuItem value="Audited">Audited</MenuItem>
+                                    </Select>
+                                  </TableCell>
+                                  <TableCell>
+                                    <Typography variant="body2">0</Typography>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
                             </TableBody>
                           </Table>
                         </Scrollbar>
@@ -1309,7 +1326,7 @@ export function OverviewDashboardView() {
                       Cancel
                     </Button>
                     <Button variant="contained" onClick={rolloverDialog.onFalse}>
-                      Rollover Company
+                      Rollover {selectedCompanies.length > 1 ? `Companies (${selectedCompanies.length})` : 'Company'}
                     </Button>
                   </DialogActions>
                 </Dialog>
